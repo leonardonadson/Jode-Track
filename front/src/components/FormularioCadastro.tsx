@@ -1,5 +1,6 @@
 import Input from "./Input";
 import { useState } from "react";
+import { validarNome, validarSobrenome, validarEmail, validarSenha, validarComparacaoSenha } from "../utils/validarCadastroUsuario"
 
 const FormularioCadastro = () => {
   const [nome, setNome] = useState("");
@@ -7,15 +8,82 @@ const FormularioCadastro = () => {
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
   const [confirmacaoSenha, setConfirmacaoSenha] = useState("");
-  const [errosValidacao, setErrosValidacao] = useState([]);
+  const [errosValidacao, setErrosValidacao] = useState(
+    {
+      nome: null,
+      sobrenome: null,
+      email: null,
+      senha: null, 
+      confirmacaoSenha: null
+    }
+  );
 
-  const enviarCadastro = () => {
-    console.log("formulário de cadastro enviado");
+  const valoresCampos = {
+    nome,
+    sobrenome,
+    email,
+    senha,
+    confirmacaoSenha
+  }
+
+  const validacoesFormulario = {
+    nome: validarNome,
+    sobrenome: validarSobrenome,
+    email: validarEmail,
+    senha: validarSenha,
+    confirmacaoSenha: validarComparacaoSenha
+  }
+
+  const enviarCadastro = (event) => {
+    event.preventDefault()
+    const chaves = Object.keys(validacoesFormulario)
+
+    let objetoErros: typeof errosValidacao = {
+      nome: null,
+      sobrenome: null,
+      email: null,
+      senha: null,
+      confirmacaoSenha: null
+    }
+
+    chaves.forEach((chave) => {
+      let resultadoValidacao = null
+      if (chave !== "confirmacaoSenha") {
+        resultadoValidacao = validacoesFormulario[chave](valoresCampos[chave])
+      } else {
+        resultadoValidacao = validacoesFormulario.confirmacaoSenha(senha, confirmacaoSenha)
+      }
+
+      objetoErros[chave] = resultadoValidacao
+    })
+
+    setErrosValidacao(objetoErros)
+    
+    if(!Object.values(objetoErros).some((erro) => erro !== null)) {
+      // chamada api
+    }
   };
 
-  const validacaoCampos = () => {
-    console.log("validação ocorreu");
+  const validacaoCampos = (event: React.FocusEvent<HTMLInputElement>) => {
+    const campo = event.target.name as keyof typeof validacoesFormulario
+    const valor = event.target.value
+    let resultadoValidacao = null
+
+    if (campo !== "confirmacaoSenha") {
+      resultadoValidacao = validacoesFormulario[campo](valor)
+    } else {
+      resultadoValidacao = validacoesFormulario.confirmacaoSenha(senha, valor)
+    }
+    
+    setErrosValidacao({
+      ...errosValidacao,
+      [campo]: resultadoValidacao
+    }) 
   };
+
+  const validarFormulario = (campo: string) => {
+    console.log(campo)
+  }
 
   return (
     <div>
@@ -32,8 +100,9 @@ const FormularioCadastro = () => {
             setNome(event.target.value);
           }}
           onBlur={(event) => {
-            validacaoCampos(event.target.value);
+            validacaoCampos(event);
           }}
+          erro={errosValidacao.nome}
         />
 
         <Input
@@ -46,6 +115,10 @@ const FormularioCadastro = () => {
           onChange={(event) => {
             setSobrenome(event.target.value);
           }}
+          onBlur={(event) => {
+            validacaoCampos(event);
+          }}
+          erro={errosValidacao.sobrenome}
         />
 
         <Input
@@ -58,6 +131,10 @@ const FormularioCadastro = () => {
           onChange={(event) => {
             setEmail(event.target.value);
           }}
+          onBlur={(event) => {
+            validacaoCampos(event);
+          }}
+          erro={errosValidacao.email}
         />
 
         <Input
@@ -70,6 +147,10 @@ const FormularioCadastro = () => {
           onChange={(event) => {
             setSenha(event.target.value);
           }}
+          onBlur={(event) => {
+            validacaoCampos(event);
+          }}
+          erro={errosValidacao.senha}
         />
 
         <Input
@@ -82,6 +163,10 @@ const FormularioCadastro = () => {
           onChange={(event) => {
             setConfirmacaoSenha(event.target.value);
           }}
+          onBlur={(event) => {
+            validacaoCampos(event);
+          }}
+          erro={errosValidacao.confirmacaoSenha}
         />
 
         <button>Cadastrar Conta</button>
