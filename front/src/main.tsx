@@ -6,19 +6,42 @@ import "./index.css";
 
 import Login from "./pages/Login.tsx";
 import Cadastro from "./pages/Cadastro.tsx";
+import Dashboard from "./pages/Dashboard.tsx";
+import LayoutAutenticado from "./components/LayoutAutenticado.tsx";
+import RotaProtegida from "./routes/RotaProtegida.tsx";
+import RedirecionamentoInicial from "./routes/RedirecionamentoInicial.tsx";
 
 const router = createBrowserRouter([
   {
     path: "/",
-    element: <div>Jode Track</div>,
-  },
-  {
-    path: "/login",
-    element: <Login />,
-  },
-  {
-    path: "/cadastro",
-    element: <Cadastro />,
+    children: [
+      {
+        index: true,
+        element: <RedirecionamentoInicial />,
+      },
+      {
+        path: "login",
+        element: <Login />,
+      },
+      {
+        path: "cadastro",
+        element: <Cadastro />,
+      },
+      {
+        element: <RotaProtegida />,
+        children: [
+          {
+            element: <LayoutAutenticado />,
+            children: [
+              {
+                path: "dashboard",
+                element: <Dashboard />,
+              },
+            ],
+          },
+        ],
+      },
+    ],
   },
 ]);
 
