@@ -1,7 +1,7 @@
 import Input from "./Input";
 import toast from "react-hot-toast";
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 import { validarEmail, validarSenha } from "../utils/validarCadastroUsuario";
 import { fazerLogin } from "../services/authService";
 import { useActiveUser } from "../stores/activeUser";
@@ -83,9 +83,11 @@ const FormularioLogin = () => {
   };
 
   return (
-    <div>
-      <h1>Login</h1>
-      <form onSubmit={executarLogin}>
+    <div className="w-full max-w-[480px] bg-transparent border-none shadow-none p-2 z-10 flex flex-col gap-5 text-left box-border animate-fade-in sm:bg-card-dark sm:border sm:border-border-dark sm:rounded-xl sm:px-8 sm:py-6 sm:backdrop-blur-md sm:shadow-2xl">
+      <h1 className="text-2xl font-bold bg-gradient-to-r from-gray-100 to-gray-400 bg-clip-text text-transparent text-center tracking-tight">
+        Login
+      </h1>
+      <form onSubmit={executarLogin} className="flex flex-col gap-4 w-full">
         <Input
           type="email"
           label="Email"
@@ -114,8 +116,19 @@ const FormularioLogin = () => {
           erro={errosValidacao.senha}
         />
 
-        <button>Entrar</button>
+        <button className="w-full mt-2 bg-primary hover:bg-primary-hover active:translate-y-[0px] hover:translate-y-[-1px] transition-all duration-200 text-white font-semibold py-2.5 px-4 rounded-md shadow-md hover:shadow-primary/15 hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none">
+          Entrar
+        </button>
       </form>
+      <div className="text-center text-sm text-gray-400 mt-2">
+        Não tem uma conta?
+        <Link
+          to="/cadastro"
+          className="text-primary-hover hover:text-white font-medium underline-offset-4 hover:underline transition-colors duration-150 ml-1"
+        >
+          Cadastre-se
+        </Link>
+      </div>
     </div>
   );
 };

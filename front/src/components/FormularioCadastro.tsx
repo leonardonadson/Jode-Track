@@ -1,6 +1,6 @@
 import Input from "./Input";
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 import toast from "react-hot-toast";
 import {
   validarNome,
@@ -118,36 +118,40 @@ const FormularioCadastro = () => {
   };
 
   return (
-    <div>
-      <h1>Cadastre-se</h1>
-      <form onSubmit={enviarCadastro}>
-        <Input
-          label="Nome"
-          type="text"
-          name="nome"
-          required={true}
-          placeholder="Primeiro Nome"
-          value={nome}
-          onChange={(event) => {
-            setNome(event.target.value);
-          }}
-          onBlur={validacaoCampos}
-          erro={errosValidacao.nome}
-        />
+    <div className="w-full max-w-[480px] bg-transparent border-none shadow-none p-2 z-10 flex flex-col gap-5 text-left box-border animate-fade-in sm:bg-card-dark sm:border sm:border-border-dark sm:rounded-xl sm:px-8 sm:py-6 sm:backdrop-blur-md sm:shadow-2xl">
+      <h1 className="text-2xl font-bold bg-gradient-to-r from-gray-100 to-gray-400 bg-clip-text text-transparent text-center tracking-tight">
+        Cadastre-se
+      </h1>
+      <form onSubmit={enviarCadastro} className="flex flex-col gap-4 w-full">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <Input
+            label="Nome"
+            type="text"
+            name="nome"
+            required={true}
+            placeholder="Primeiro Nome"
+            value={nome}
+            onChange={(event) => {
+              setNome(event.target.value);
+            }}
+            onBlur={validacaoCampos}
+            erro={errosValidacao.nome}
+          />
 
-        <Input
-          label="Sobrenome"
-          type="text"
-          name="sobrenome"
-          required={true}
-          placeholder="Último Nome"
-          value={sobrenome}
-          onChange={(event) => {
-            setSobrenome(event.target.value);
-          }}
-          onBlur={validacaoCampos}
-          erro={errosValidacao.sobrenome}
-        />
+          <Input
+            label="Sobrenome"
+            type="text"
+            name="sobrenome"
+            required={true}
+            placeholder="Último Nome"
+            value={sobrenome}
+            onChange={(event) => {
+              setSobrenome(event.target.value);
+            }}
+            onBlur={validacaoCampos}
+            erro={errosValidacao.sobrenome}
+          />
+        </div>
 
         <Input
           label="email"
@@ -191,8 +195,19 @@ const FormularioCadastro = () => {
           erro={errosValidacao.confirmacaoSenha}
         />
 
-        <button>Cadastrar Conta</button>
+        <button className="w-full mt-2 bg-primary hover:bg-primary-hover active:translate-y-[0px] hover:translate-y-[-1px] transition-all duration-200 text-white font-semibold py-2.5 px-4 rounded-md shadow-md hover:shadow-primary/15 hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none">
+          Cadastrar Conta
+        </button>
       </form>
+      <div className="text-center text-sm text-gray-400 mt-2">
+        Já tem uma conta?
+        <Link
+          to="/login"
+          className="text-primary-hover hover:text-white font-medium underline-offset-4 hover:underline transition-colors duration-150 ml-1"
+        >
+          Entre
+        </Link>
+      </div>
     </div>
   );
 };
