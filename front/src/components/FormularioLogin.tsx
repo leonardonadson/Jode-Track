@@ -3,7 +3,7 @@ import toast from "react-hot-toast";
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { validarEmail, validarSenha } from "../utils/validarCadastroUsuario";
-import { fazerLogin } from "../services/authService";
+import { extrairUsuarioLogin, fazerLogin } from "../services/authService";
 import { useActiveUser } from "../stores/activeUser";
 
 interface Erros {
@@ -35,15 +35,14 @@ const FormularioLogin = () => {
     event.preventDefault();
     const chaves = Object.keys(validacoesFormulario);
 
-    let objetoErros: Erros = {
+    const objetoErros: Erros = {
       email: null,
       senha: null,
     };
 
     chaves.forEach((chave) => {
       const campoTipado = chave as keyof typeof validacoesFormulario;
-      let resultadoValidacao;
-      resultadoValidacao = (
+      const resultadoValidacao = (
         validacoesFormulario[campoTipado] as (valor: string) => string | null
       )(valoresCampos[campoTipado as keyof typeof valoresCampos]);
 
@@ -59,11 +58,9 @@ const FormularioLogin = () => {
           email,
           senha,
         });
-        console.log(response);
-        activeUser.setUsuario(response?.data);
+        activeUser.setUsuario(extrairUsuarioLogin(response));
         navigate("/dashboard");
-      } catch (error: any) {
-        console.log("O cadastro de usuário deu errado");
+      } catch {
         toast.error("Erro ao executar login");
       }
     }
@@ -72,9 +69,7 @@ const FormularioLogin = () => {
   const validarCampo = (event: React.FocusEvent<HTMLInputElement>) => {
     const campo = event.target.name as keyof typeof validacoesFormulario;
     const valor = event.target.value;
-    let resultadoValidacao = null;
-
-    resultadoValidacao = validacoesFormulario[campo](valor);
+    const resultadoValidacao = validacoesFormulario[campo](valor);
 
     setErrosValidacao({
       ...errosValidacao,

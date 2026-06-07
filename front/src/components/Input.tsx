@@ -9,6 +9,9 @@ interface PropsInput {
   onBlur?: (event: React.FocusEvent<HTMLInputElement>) => void;
   disabled?: boolean;
   erro?: string | null;
+  autoComplete?: string;
+  inputMode?: React.HTMLAttributes<HTMLInputElement>["inputMode"];
+  maxLength?: number;
 }
 
 const Input = ({
@@ -22,6 +25,9 @@ const Input = ({
   onBlur,
   disabled,
   erro,
+  autoComplete,
+  inputMode,
+  maxLength,
 }: PropsInput) => {
   return (
     <div className="flex flex-col gap-1.5 w-full text-left">
@@ -41,13 +47,20 @@ const Input = ({
         value={value}
         onChange={onChange}
         disabled={disabled}
+        autoComplete={autoComplete}
+        inputMode={inputMode}
+        maxLength={maxLength}
         className={`w-full bg-slate-900/60 border rounded-md px-4 py-2.5 text-base text-gray-100 placeholder-gray-500 outline-none transition-all duration-200 focus:border-primary/50 focus:bg-slate-900/80 focus:ring-3 focus:ring-primary/15 disabled:opacity-50 disabled:cursor-not-allowed ${
           erro
-            ? "border-red-400 focus:border-red-400 focus:ring-red-400/15"
+            ? "border-[#fb7185] focus:border-[#fb7185] focus:ring-[#fb7185]/20"
             : "border-white/10"
         }`}
       />
-      {erro ? <span className="text-xs text-red-400 mt-1 animate-slide-in">{erro}</span> : null}
+      {erro ? (
+        <span className="mt-1 text-xs font-medium text-[#fecdd3] animate-slide-in">
+          {erro}
+        </span>
+      ) : null}
     </div>
   );
 };

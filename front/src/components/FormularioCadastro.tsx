@@ -54,7 +54,7 @@ const FormularioCadastro = () => {
     event.preventDefault();
     const chaves = Object.keys(validacoesFormulario);
 
-    let objetoErros: Erros = {
+    const objetoErros: Erros = {
       nome: null,
       sobrenome: null,
       email: null,
@@ -84,17 +84,15 @@ const FormularioCadastro = () => {
 
     if (!Object.values(objetoErros).some((erro) => erro !== null)) {
       try {
-        const response = await cadastrarUsuario({
+        await cadastrarUsuario({
           nome,
           sobrenome,
           email,
           senha,
         });
-        console.log(response);
         toast.success("Cadastro bem sucedido");
         navigate("/login");
-      } catch (error: any) {
-        console.log("O cadastro de usuário deu errado");
+      } catch {
         toast.error("Erro no cadastro");
       }
     }
@@ -103,13 +101,10 @@ const FormularioCadastro = () => {
   const validacaoCampos = (event: React.FocusEvent<HTMLInputElement>) => {
     const campo = event.target.name as keyof typeof validacoesFormulario;
     const valor = event.target.value;
-    let resultadoValidacao = null;
-
-    if (campo !== "confirmacaoSenha") {
-      resultadoValidacao = validacoesFormulario[campo](valor);
-    } else {
-      resultadoValidacao = validacoesFormulario.confirmacaoSenha(senha, valor);
-    }
+    const resultadoValidacao =
+      campo !== "confirmacaoSenha"
+        ? validacoesFormulario[campo](valor)
+        : validacoesFormulario.confirmacaoSenha(senha, valor);
 
     setErrosValidacao({
       ...errosValidacao,

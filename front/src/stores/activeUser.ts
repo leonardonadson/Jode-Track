@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { persist } from "zustand/middleware";
 
 const userInicial = {
   usuario: {
@@ -13,8 +14,16 @@ type Acoes = {
   reset: () => void;
 };
 
-export const useActiveUser = create<typeof userInicial & Acoes>((set) => ({
-  usuario: userInicial.usuario,
-  setUsuario: (usuario: (typeof userInicial)["usuario"]) => set({ usuario }),
-  reset: () => set(userInicial),
-}));
+export const useActiveUser = create<typeof userInicial & Acoes>()(
+  persist(
+    (set) => ({
+      usuario: userInicial.usuario,
+      setUsuario: (usuario: (typeof userInicial)["usuario"]) => set({ usuario }),
+      reset: () => set(userInicial),
+    }),
+    {
+      name: "jode-active-user",
+      partialize: (state) => ({ usuario: state.usuario }),
+    },
+  ),
+);
