@@ -2,6 +2,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.api.v1.routers.auth import router as auth_router
+from app.api.v1.routers.cliente import router as cliente_router
 from app.db.session import create_db_and_tables
 
 @asynccontextmanager
@@ -32,3 +33,4 @@ app.add_middleware(
 )
 
 app.include_router(auth_router)
+app.include_router(cliente_router)

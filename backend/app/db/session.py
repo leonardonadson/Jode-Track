@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine, async_sess
 from app.core.config.config import settings
 from app.models.Base import Base
 from app.models.Usuario import Usuario
-
+from app.models.Cliente import Cliente
 engine = create_async_engine(url=settings.DATABASE_URL, echo=True)
 
 async_session_maker = async_sessionmaker(

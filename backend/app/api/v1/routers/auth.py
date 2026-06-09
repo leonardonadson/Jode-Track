@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, status, Response
 from fastapi.security import OAuth2PasswordRequestForm
 
 from app.core.security.security_context import CurrentUserDep
@@ -31,9 +31,14 @@ async def registrar_usuario(
 )
 async def login(
     form_data: Annotated[OAuth2PasswordRequestForm, Depends()],
-    usuario_service: UsuarioServiceDep
+    usuario_service: UsuarioServiceDep,
+    response: Response
 ):
-    return await usuario_service.autenticar_usuario(form_data.username, form_data.password)
+    
+    token = await usuario_service.autenticar_usuario(form_data.username, form_data.password)
+    string_token = token.access_token
+    response.set_cookie(key="access_token", value=string_token, httponly=True)
+    return token
 
 @router.get(
     "/me",
