@@ -184,9 +184,9 @@ const Dashboard = () => {
                 <p className="min-w-0 break-words text-sm text-gray-300">
                   {cliente.contato}
                 </p>
-                {cliente.linkArquivos.trim() ? (
+                {cliente.link_arquivos?.trim() ? (
                   <a
-                    href={cliente.linkArquivos}
+                    href={cliente.link_arquivos}
                     target="_blank"
                     rel="noreferrer"
                     className="min-w-0 truncate text-sm font-medium text-primary-hover transition hover:text-white"
@@ -335,14 +335,14 @@ const Dashboard = () => {
                   <div>
                     <dt className="text-sm text-gray-400">Link de arquivos</dt>
                     <dd className="mt-1 min-w-0 text-base">
-                      {clienteSelecionado.linkArquivos.trim() ? (
+                      {clienteSelecionado.link_arquivos?.trim() ? (
                         <a
-                          href={clienteSelecionado.linkArquivos}
+                          href={clienteSelecionado.link_arquivos}
                           target="_blank"
                           rel="noreferrer"
                           className="break-words font-medium text-primary-hover transition hover:text-white"
                         >
-                          {clienteSelecionado.linkArquivos}
+                          {clienteSelecionado.link_arquivos}
                         </a>
                       ) : (
                         <span className="text-gray-500">Sem link cadastrado</span>

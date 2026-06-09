@@ -2,10 +2,10 @@ import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useActiveUser } from "../stores/activeUser";
 
 const RotaProtegida = () => {
-  const emailUsuario = useActiveUser((state) => state.usuario.email);
+  const token = useActiveUser((state) => state.token);
   const location = useLocation();
 
-  if (!emailUsuario) {
+  if (!token) {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   }
 

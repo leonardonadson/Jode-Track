@@ -4,7 +4,7 @@ export interface DadosCadastroCliente {
   nome: string;
   cnpj: string;
   contato: string;
-  linkArquivos: string;
+  link_arquivos: string;
 }
 
 export interface Cliente extends DadosCadastroCliente {
@@ -36,7 +36,7 @@ export const atualizarCliente = async (
   identificador: IdentificadorCliente,
   formulario: DadosCadastroCliente,
 ) => {
-  const response = await baseApi.put<Cliente>(
+  const response = await baseApi.patch<Cliente>(
     `/clientes/${encodeURIComponent(String(identificador))}`,
     formulario,
   );

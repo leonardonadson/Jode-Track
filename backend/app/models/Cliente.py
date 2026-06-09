@@ -14,11 +14,11 @@ class Cliente(Base, IdMixin, TimestampMixin):
         nullable=False
     )
     cnpj: Mapped[str] = mapped_column(
-        String(13),
+        String(14),
         nullable=True
     )
     contato: Mapped[str] = mapped_column(
-        String(12),
+        String(100),
         nullable=True
     )
     link_arquivos: Mapped[str] = mapped_column(

@@ -49,7 +49,7 @@ const FormularioCliente = ({
   );
   const [contato, setContato] = useState(clienteInicial?.contato ?? "");
   const [linkArquivos, setLinkArquivos] = useState(
-    clienteInicial?.linkArquivos ?? "",
+    clienteInicial?.link_arquivos ?? "",
   );
   const [enviando, setEnviando] = useState(false);
   const [errosValidacao, setErrosValidacao] =
@@ -106,7 +106,7 @@ const FormularioCliente = ({
       nome: nome.trim(),
       cnpj: extrairDigitos(cnpj),
       contato: contato.trim(),
-      linkArquivos: linkArquivos.trim(),
+      link_arquivos: linkArquivos.trim(),
     };
 
     try {

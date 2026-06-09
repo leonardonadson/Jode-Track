@@ -36,11 +36,34 @@ export const extrairUsuarioLogin = (resposta: RespostaLogin) => {
 };
 
 export const cadastrarUsuario = async (formulario: DadosCadastroUsuario) => {
-  const response = await baseApi.post("/cadastrarusuario", formulario);
+  const response = await baseApi.post("/auth/register", formulario);
   return response.data;
 };
 
 export const fazerLogin = async (formulario: DadosLogin) => {
-  const response = await baseApi.post<RespostaLogin>("/login", formulario);
+  const params = new URLSearchParams()
+  
+  params.append("username", formulario.email)
+  params.append("password", formulario.senha)
+
+  const response = await baseApi.post(
+    "/auth/login",
+    params,
+    {
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+    }
+  );
+  return response.data;
+};
+
+export const obterUsuarioLogado = async (token: string) => {
+  const response = await baseApi.get("/auth/me", {
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+
   return response.data;
 };

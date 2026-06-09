@@ -3,7 +3,7 @@ import toast from "react-hot-toast";
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { validarEmail, validarSenha } from "../utils/validarCadastroUsuario";
-import { extrairUsuarioLogin, fazerLogin } from "../services/authService";
+import { extrairUsuarioLogin, fazerLogin, obterUsuarioLogado } from "../services/authService";
 import { useActiveUser } from "../stores/activeUser";
 
 interface Erros {
@@ -58,7 +58,13 @@ const FormularioLogin = () => {
           email,
           senha,
         });
-        activeUser.setUsuario(extrairUsuarioLogin(response));
+        
+        const token = response.access_token || response.token;
+        activeUser.setToken(token);
+
+        const userInfo = await obterUsuarioLogado(token);
+        activeUser.setUsuario(extrairUsuarioLogin(userInfo));
+        
         navigate("/dashboard");
       } catch {
         toast.error("Erro ao executar login");
