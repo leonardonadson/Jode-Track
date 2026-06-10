@@ -4,10 +4,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.db.session import get_db
+from app.db.session import SessionDep
 from app.models.Cliente import Cliente
 
-SessionDep = Annotated[AsyncSession, Depends(get_db)]
 
 class ClienteRepository:
     def __init__(self, session: SessionDep):

@@ -36,5 +36,9 @@ class Settings(BaseSettings):
         description="Tempo de expiração do token em minutos (1440 = 24 horas)",
     )
 
+    CORS_ORIGIN: list[str] = Field(
+        default=["http://localhost:5173", "http://127.0.0.1:5173"],
+        description="Endereços permitidos"
+    )
 
 settings = Settings()

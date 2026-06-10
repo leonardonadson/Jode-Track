@@ -21,11 +21,4 @@ async def get_db():
         finally:
             await session.close()
 
-
-async def create_db_and_tables():
-    async with engine.begin() as conn:
-        # Isso criará as tabelas se não existirem
-        await conn.run_sync(Base.metadata.create_all)
-
-
 SessionDep = Annotated[AsyncSession, Depends(get_db)]

@@ -3,11 +3,10 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.api.v1.routers.auth import router as auth_router
 from app.api.v1.routers.cliente import router as cliente_router
-from app.db.session import create_db_and_tables
+from app.core.config.config import settings
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    await create_db_and_tables()
     print("INIT: Servidor e banco de dados iniciados")
     yield
     print("DOWN: Servidor e banco de dados encerrados")
@@ -19,14 +18,9 @@ app = FastAPI(
     lifespan=lifespan
 )
 
-origins = [
-    "http://localhost:5173",
-    "http://127.0.0.1:5173"
-]
-
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=origins,
+    allow_origins=settings.CORS_ORIGIN,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
