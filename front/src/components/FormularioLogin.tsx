@@ -66,8 +66,8 @@ const FormularioLogin = () => {
         activeUser.setUsuario(extrairUsuarioLogin(userInfo));
         
         navigate("/dashboard");
-      } catch {
-        toast.error("Erro ao executar login");
+      } catch (error: string) {
+        toast.error(error.response?.data?.detail);
       }
     }
   };
