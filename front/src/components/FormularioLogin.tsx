@@ -1,6 +1,7 @@
 import Input from "./Input";
 import toast from "react-hot-toast";
 import { useState } from "react";
+import axios from "axios";
 import { useNavigate, Link } from "react-router-dom";
 import { validarEmail, validarSenha } from "../utils/validarCadastroUsuario";
 import { extrairUsuarioLogin, fazerLogin, obterUsuarioLogado } from "../services/authService";
@@ -66,8 +67,12 @@ const FormularioLogin = () => {
         activeUser.setUsuario(extrairUsuarioLogin(userInfo));
         
         navigate("/dashboard");
-      } catch (error: string) {
-        toast.error(error.response?.data?.detail);
+      } catch (error: unknown) {
+        const mensagem = axios.isAxiosError(error)
+          ? error.response?.data?.detail
+          : null;
+
+        toast.error(mensagem ?? "Erro ao fazer login");
       }
     }
   };
