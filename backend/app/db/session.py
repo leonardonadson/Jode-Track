@@ -1,6 +1,7 @@
 from typing import Annotated
 
 from fastapi import Depends
+from sqlalchemy import event
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine, async_sessionmaker
 
 from app.core.config.config import settings
@@ -8,17 +9,22 @@ from app.models.Base import Base
 from app.models.Usuario import Usuario
 from app.models.Cliente import Cliente
 
-connect_args = {}
-if settings.DB_SCHEMA != "public":
-    connect_args["server_settings"] = {
-        "search_path": f'"{settings.DB_SCHEMA}", public'
-    }
+
+def quote_identifier(identifier: str) -> str:
+    return '"' + identifier.replace('"', '""') + '"'
 
 engine = create_async_engine(
     url=settings.DATABASE_URL,
     echo=True,
-    connect_args=connect_args,
 )
+
+if settings.DB_SCHEMA != "public":
+    @event.listens_for(engine.sync_engine, "connect")
+    def set_search_path(dbapi_connection, connection_record):
+        schema = quote_identifier(settings.DB_SCHEMA)
+        dbapi_connection.run_async(
+            lambda connection: connection.execute(f"SET search_path TO {schema}, public")
+        )
 
 async_session_maker = async_sessionmaker(
     bind=engine, class_=AsyncSession, expire_on_commit=False
