@@ -26,5 +26,12 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+@app.get("/", tags=["Status"])
+async def status():
+    return {
+        "status": "ok",
+        "message": "Jode Track API respondendo corretamente",
+    }
+
 app.include_router(auth_router)
 app.include_router(cliente_router)
