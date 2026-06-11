@@ -2,6 +2,7 @@ import asyncio
 from logging.config import fileConfig
 
 from sqlalchemy import pool
+from sqlalchemy import text
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
@@ -30,6 +31,10 @@ if config.config_file_name is not None:
 # from myapp import mymodel
 # target_metadata = mymodel.Base.metadata
 target_metadata = Base.metadata
+
+
+def quote_identifier(identifier: str) -> str:
+    return '"' + identifier.replace('"', '""') + '"'
 
 # other values from the config, defined by the needs of env.py,
 # can be acquired:
@@ -81,6 +86,11 @@ async def run_async_migrations() -> None:
     )
 
     async with connectable.connect() as connection:
+        if settings.DB_SCHEMA != "public":
+            schema = quote_identifier(settings.DB_SCHEMA)
+            await connection.execute(text(f"CREATE SCHEMA IF NOT EXISTS {schema}"))
+            await connection.execute(text(f"SET search_path TO {schema}, public"))
+
         await connection.run_sync(do_run_migrations)
 
     await connectable.dispose()
