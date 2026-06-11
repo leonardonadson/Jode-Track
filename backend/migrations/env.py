@@ -19,7 +19,7 @@ from app.models.Usuario import Usuario
 config = context.config
 
 """passando a url do banco pela classe de configuração"""
-config.set_main_option("sqlalchemy.url", settings.DATABASE_URL)
+config.set_main_option("sqlalchemy.url", settings.DATABASE_URL.replace("%", "%%"))
 
 # Interpret the config file for Python logging.
 # This line sets up loggers basically.
@@ -88,8 +88,19 @@ async def run_async_migrations() -> None:
     async with connectable.connect() as connection:
         if settings.DB_SCHEMA != "public":
             schema = quote_identifier(settings.DB_SCHEMA)
-            await connection.execute(text(f"CREATE SCHEMA IF NOT EXISTS {schema}"))
+            schema_exists = await connection.scalar(
+                text(
+                    "SELECT EXISTS ("
+                    "SELECT 1 FROM information_schema.schemata "
+                    "WHERE schema_name = :schema_name"
+                    ")"
+                ),
+                {"schema_name": settings.DB_SCHEMA},
+            )
+            if not schema_exists:
+                await connection.execute(text(f"CREATE SCHEMA {schema}"))
             await connection.execute(text(f"SET search_path TO {schema}, public"))
+            await connection.commit()
 
         await connection.run_sync(do_run_migrations)
 
