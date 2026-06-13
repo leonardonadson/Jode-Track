@@ -1,5 +1,5 @@
 from .Base import Base, IdMixin, TimestampMixin
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy import String, ForeignKey, UniqueConstraint
 
 class Cliente(Base, IdMixin, TimestampMixin):
@@ -25,6 +25,7 @@ class Cliente(Base, IdMixin, TimestampMixin):
         String(512),
         nullable=True
     )
+    usuario: Mapped["Usuario"] = relationship(back_populates="clientes")
 
     """garante unicidade no cadastro do usuário"""
     __table_args__ = (

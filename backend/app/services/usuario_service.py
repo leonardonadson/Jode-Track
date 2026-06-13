@@ -71,4 +71,48 @@ class UsuarioService:
 
 
 
+    async def obter_todos(self) -> list[Usuario]:
+        """Devolve a lista de todos os usuários do sistema."""
+        return await self.repository.obter_todos()
+
+    async def obter_por_id(self, usuario_id: int) -> Usuario:
+        """Busca um usuário específico pelo ID e lança Erro 404 se não achar."""
+        usuario = await self.repository.obter_por_id(usuario_id)
+        if not usuario:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Usuário não encontrado."
+            )
+        return usuario
+
+    async def atualizar_usuario(self, usuario_id: int, update_data: dict) -> Usuario:
+        """Atualiza um usuário existente com novas informações."""
+        usuario_atual = await self.obter_por_id(usuario_id)
+        
+        try:
+            usuario_atualizado = await self.repository.atualizar(usuario_atual, update_data)
+            await self.session.commit()
+            await self.session.refresh(usuario_atualizado)
+            return usuario_atualizado
+        except SQLAlchemyError:
+            await self.session.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Erro interno ao atualizar o usuário."
+            )
+
+    async def deletar_usuario(self, usuario_id: int) -> None:
+        """Remove o usuário do banco de dados permanentemente."""
+        usuario_atual = await self.obter_por_id(usuario_id)
+        
+        try:
+            await self.repository.delete(usuario_atual)
+            await self.session.commit()
+        except SQLAlchemyError:
+            await self.session.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Erro interno ao deletar o usuário."
+            )
+
 UsuarioServiceDep = Annotated[UsuarioService, Depends()]
