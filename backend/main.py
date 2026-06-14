@@ -20,11 +20,18 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.CORS_ORIGIN,
+    allow_origins=settings.cors_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+@app.get("/", tags=["Status"])
+async def status():
+    return {
+        "status": "ok",
+        "message": "Jode Track API respondendo corretamente",
+    }
 
 app.include_router(auth_router)
 app.include_router(cliente_router)
