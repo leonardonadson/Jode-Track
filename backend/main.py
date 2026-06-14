@@ -4,6 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.v1.routers.auth import router as auth_router
 from app.api.v1.routers.cliente import router as cliente_router
 from app.api.v1.routers.projeto import router as projeto_router
+from app.api.v1.routers.registro_horas import router as registro_horas_router
 from app.core.config.config import settings
 
 @asynccontextmanager
@@ -37,3 +38,4 @@ async def status():
 app.include_router(auth_router)
 app.include_router(cliente_router)
 app.include_router(projeto_router)
+app.include_router(registro_horas_router)

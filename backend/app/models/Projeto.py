@@ -87,3 +87,8 @@ class Projeto(Base, IdMixin, TimestampMixin):
     cliente: Mapped["Cliente"] = relationship(
         back_populates="projetos"
     )
+    registro_horas: Mapped[list["RegistroHoras"]] = relationship(
+        "RegistroHoras",
+        back_populates="projeto",
+        cascade="all, delete-orphan"
+    )
