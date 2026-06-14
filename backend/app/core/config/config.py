@@ -23,6 +23,10 @@ class Settings(BaseSettings):
         default="postgresql+asyncpg://postgres:postgres@localhost:5432/jodetrack",
         description="URL de conexão com o banco de dados PostgreSQL usando asyncpg.",
     )
+    DB_SCHEMA: str = Field(
+        default="public",
+        description="Schema PostgreSQL usado pela aplicação.",
+    )
 
     # =========================
     # CONFIGURAÇÃO JWT
@@ -36,9 +40,13 @@ class Settings(BaseSettings):
         description="Tempo de expiração do token em minutos (1440 = 24 horas)",
     )
 
-    CORS_ORIGIN: list[str] = Field(
-        default=["http://localhost:5173", "http://127.0.0.1:5173"],
+    CORS_ORIGIN: str = Field(
+        default="http://localhost:5173,http://127.0.0.1:5173",
         description="Endereços permitidos"
     )
+
+    @property
+    def cors_origins(self) -> list[str]:
+        return [origin.strip() for origin in self.CORS_ORIGIN.split(",") if origin.strip()]
 
 settings = Settings()
