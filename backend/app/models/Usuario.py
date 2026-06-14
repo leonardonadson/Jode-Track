@@ -1,5 +1,5 @@
 from .Base import Base, IdMixin, TimestampMixin
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy import String
 
 class Usuario(Base, IdMixin, TimestampMixin):
@@ -22,3 +22,5 @@ class Usuario(Base, IdMixin, TimestampMixin):
         String(255),
         nullable=False
     )
+
+    projetos: Mapped[list["Projeto"]] = relationship(back_populates="usuario", cascade="all, delete-orphan")
