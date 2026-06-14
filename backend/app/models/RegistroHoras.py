@@ -44,6 +44,12 @@ class RegistroHoras(Base, IdMixin, TimestampMixin):
         default=None,
     )
 
+    deletado_em: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+        default=None,
+    )
+
     usuario: Mapped["Usuario"] = relationship(
         "Usuario",
         back_populates="registro_horas"
@@ -52,12 +58,6 @@ class RegistroHoras(Base, IdMixin, TimestampMixin):
     projeto: Mapped["Projeto"] = relationship(
         "Projeto",
         back_populates="registro_horas", 
-    )
-
-    deletado_em: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True),
-        nullable=True,
-        default=None,
     )
 
     def __repr__(self) -> str:
