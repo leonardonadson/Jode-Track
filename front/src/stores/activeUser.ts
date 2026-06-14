@@ -3,6 +3,7 @@ import { persist } from "zustand/middleware";
 
 const userInicial = {
   usuario: {
+    id: undefined as number | string | undefined,
     nome: "",
     sobrenome: "",
     email: "",
