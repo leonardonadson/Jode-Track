@@ -9,6 +9,7 @@ export interface DadosCadastroCliente {
 
 export interface Cliente extends DadosCadastroCliente {
   id?: string | number;
+  usuario_id?: string | number;
 }
 
 type RespostaListaClientes = Cliente[] | { data: Cliente[] };
