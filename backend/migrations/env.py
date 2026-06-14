@@ -13,13 +13,14 @@ from app.core.config.config import settings
 from app.models.Base import Base
 from app.models.Cliente import Cliente
 from app.models.Usuario import Usuario
+from app.models.Projeto import Projeto
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
 config = context.config
 
-"""passando a url do banco pela classe de configuração"""
-config.set_main_option("sqlalchemy.url", settings.DATABASE_URL.replace("%", "%%"))
+"""passando a url do banco pela classe de configuração (escapando % para configparser)"""
+config.set_main_option("sqlalchemy.url", settings.DATABASE_URL.replace('%', '%%'))
 
 # Interpret the config file for Python logging.
 # This line sets up loggers basically.
