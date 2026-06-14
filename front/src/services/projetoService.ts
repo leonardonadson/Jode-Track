@@ -1,16 +1,20 @@
 import { baseApi } from "../utils/api";
 
-export type StatusProjeto = "PLANEJADO" | "EM_ANDAMENTO" | "FINALIZADO" | "CANCELADO";
+export type StatusProjeto = "PLANEJADO" | "EM_ANDAMENTO" | "EM_REVISAO" | "FINALIZADO" | "CANCELADO";
 export type TipoContrato = "VALOR_FIXO" | "HORA" | "MENSAL";
 
 export interface DadosCadastroProjeto {
   cliente_id: number | string;
+  icone?: string;
   nome: string;
   descricao: string;
   repo?: string;
   status: StatusProjeto;
   tipo_contrato: TipoContrato;
   valor: number;
+  data_inicio?: string;
+  prazo?: string;
+  horas_estimadas?: number;
   usuario_id: number | string;
   cliente_usuario_id: number | string;
 }
@@ -32,13 +36,18 @@ const normalizarListaProjetos = (dados: RespostaListaProjetos): Projeto[] => {
 };
 
 export const listarProjetos = async (): Promise<Projeto[]> => {
-  // Rota fictícia de projetos no backend
   const response = await baseApi.get<RespostaListaProjetos>("/projetos");
   return normalizarListaProjetos(response.data);
 };
 
+export const buscarProjeto = async (identificador: IdentificadorProjeto): Promise<Projeto> => {
+  const response = await baseApi.get<Projeto>(
+    `/projetos/${encodeURIComponent(String(identificador))}`,
+  );
+  return response.data;
+};
+
 export const cadastrarProjeto = async (formulario: DadosCadastroProjeto): Promise<Projeto> => {
-  // Rota fictícia de projetos no backend
   const response = await baseApi.post<Projeto>("/projetos", formulario);
   return response.data;
 };
@@ -47,7 +56,6 @@ export const atualizarProjeto = async (
   identificador: IdentificadorProjeto,
   formulario: DadosCadastroProjeto,
 ): Promise<Projeto> => {
-  // Rota fictícia de projetos no backend
   const response = await baseApi.patch<Projeto>(
     `/projetos/${encodeURIComponent(String(identificador))}`,
     formulario,
@@ -56,6 +64,5 @@ export const atualizarProjeto = async (
 };
 
 export const excluirProjeto = async (identificador: IdentificadorProjeto): Promise<void> => {
-  // Rota fictícia de projetos no backend
   await baseApi.delete(`/projetos/${encodeURIComponent(String(identificador))}`);
 };
