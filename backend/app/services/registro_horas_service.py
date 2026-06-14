@@ -10,7 +10,7 @@ from app.repositories.registro_horas_repository import RegistroHorasRepositoryDe
 from app.schemas.timer import TimerManualRequest
 
 
-class TimerService:
+class RegistroHorasService:
     def __init__(self, session: SessionDep, repository: RegistroHorasRepositoryDep):
         self.session = session
         self.repository = repository
@@ -109,4 +109,4 @@ class TimerService:
             )
 
 
-TimerServiceDep = Annotated[TimerService, Depends()]
+RegistroHorasServiceDep = Annotated[RegistroHorasService, Depends()]
