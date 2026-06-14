@@ -1,48 +1,159 @@
-import { useEffect, useState } from "react";
+import {
+  ArrowDownAZ,
+  ArrowDownUp,
+  ArrowUpAZ,
+  Banknote,
+  CalendarDays,
+  ChevronDown,
+  ClipboardList,
+  Clock3,
+  Code2,
+  Eye,
+  LayoutDashboard,
+  Palette,
+  Pencil,
+  Plus,
+  Smartphone,
+  Trash2,
+  X,
+} from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
+import { useNavigate } from "react-router-dom";
 import FormularioProjeto from "../components/FormularioProjeto";
-import { useProjetoStore } from "../stores/projetoStore";
 import { listarClientes, type Cliente } from "../services/clienteService";
-import { formatarMoeda, obterTipoContratoTexto } from "../utils/formatar";
+import { listarRegistrosPorProjeto, type RegistroHora } from "../services/horasService";
 import {
   type Projeto,
   type StatusProjeto,
 } from "../services/projetoService";
+import { useProjetoStore } from "../stores/projetoStore";
+import { formatarHorasDecimais, formatarMoeda } from "../utils/formatar";
 
-type ModalProjeto = "cadastro" | "detalhes" | "edicao" | "exclusao" | null;
+type ModalProjeto = "cadastro" | "edicao" | "exclusao" | null;
+type FiltroStatus = "TODOS" | "EM_ANDAMENTO" | "EM_REVISAO" | "FINALIZADO";
+type Periodicidade = "MES_ATUAL" | "MES_PASSADO" | "ULTIMOS_7" | "ULTIMOS_30" | "TODOS";
+type OrdenacaoProjetos =
+  | "PROJETO_ASC"
+  | "PROJETO_DESC"
+  | "CLIENTE_ASC"
+  | "HORAS_DESC"
+  | "HORAS_ASC"
+  | "STATUS_ASC";
 
-const obterStatusBadge = (status: StatusProjeto) => {
-  switch (status) {
-    case "PLANEJADO":
-      return (
-        <span className="inline-flex w-fit items-center rounded-md border border-blue-400/20 bg-blue-400/10 px-2.5 py-1 text-xs font-semibold text-blue-100">
-          Planejado
-        </span>
-      );
-    case "EM_ANDAMENTO":
-      return (
-        <span className="inline-flex w-fit items-center rounded-md border border-amber-400/20 bg-amber-400/10 px-2.5 py-1 text-xs font-semibold text-amber-100">
-          Em Andamento
-        </span>
-      );
-    case "FINALIZADO":
-      return (
-        <span className="inline-flex w-fit items-center rounded-md border border-emerald-400/20 bg-emerald-400/10 px-2.5 py-1 text-xs font-semibold text-emerald-100">
-          Finalizado
-        </span>
-      );
-    case "CANCELADO":
-      return (
-        <span className="inline-flex w-fit items-center rounded-md border border-rose-400/20 bg-rose-400/10 px-2.5 py-1 text-xs font-semibold text-rose-100">
-          Cancelado
-        </span>
-      );
-    default:
+const statusConfig: Record<StatusProjeto, { label: string; classe: string }> = {
+  PLANEJADO: {
+    label: "Planejado",
+    classe: "border-blue-300/25 bg-blue-500/10 text-blue-200",
+  },
+  EM_ANDAMENTO: {
+    label: "Em Andamento",
+    classe: "border-blue-300/25 bg-blue-500/10 text-blue-200",
+  },
+  EM_REVISAO: {
+    label: "Em Revisão",
+    classe: "border-amber-300/25 bg-amber-500/10 text-amber-200",
+  },
+  FINALIZADO: {
+    label: "Finalizado",
+    classe: "border-emerald-300/25 bg-emerald-500/10 text-emerald-200",
+  },
+  CANCELADO: {
+    label: "Cancelado",
+    classe: "border-rose-300/25 bg-rose-500/10 text-rose-200",
+  },
+};
+
+const tabs: Array<{ value: FiltroStatus; label: string }> = [
+  { value: "TODOS", label: "Todos" },
+  { value: "EM_ANDAMENTO", label: "Em Andamento" },
+  { value: "EM_REVISAO", label: "Em Revisão" },
+  { value: "FINALIZADO", label: "Concluídos" },
+];
+
+const periodicidades: Array<{ value: Periodicidade; label: string }> = [
+  { value: "MES_ATUAL", label: "Este mês" },
+  { value: "MES_PASSADO", label: "Mês passado" },
+  { value: "ULTIMOS_7", label: "Últimos 7 dias" },
+  { value: "ULTIMOS_30", label: "Últimos 30 dias" },
+  { value: "TODOS", label: "Todo período" },
+];
+
+const ordenacoes: Array<{ value: OrdenacaoProjetos; label: string; Icone: typeof ArrowDownAZ }> = [
+  { value: "PROJETO_ASC", label: "Projeto A-Z", Icone: ArrowDownAZ },
+  { value: "PROJETO_DESC", label: "Projeto Z-A", Icone: ArrowUpAZ },
+  { value: "CLIENTE_ASC", label: "Cliente A-Z", Icone: ArrowDownAZ },
+  { value: "HORAS_DESC", label: "Mais horas", Icone: ArrowDownUp },
+  { value: "HORAS_ASC", label: "Menos horas", Icone: ArrowDownUp },
+  { value: "STATUS_ASC", label: "Status", Icone: ArrowDownUp },
+];
+
+const ordemStatus: Record<StatusProjeto, number> = {
+  PLANEJADO: 1,
+  EM_ANDAMENTO: 2,
+  EM_REVISAO: 3,
+  FINALIZADO: 4,
+  CANCELADO: 5,
+};
+
+const obterIntervaloPeriodicidade = (periodicidade: Periodicidade) => {
+  const agora = new Date();
+  const inicioHoje = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate());
+
+  switch (periodicidade) {
+    case "MES_ATUAL":
+      return {
+        inicio: new Date(agora.getFullYear(), agora.getMonth(), 1),
+        fim: new Date(agora.getFullYear(), agora.getMonth() + 1, 1),
+      };
+    case "MES_PASSADO":
+      return {
+        inicio: new Date(agora.getFullYear(), agora.getMonth() - 1, 1),
+        fim: new Date(agora.getFullYear(), agora.getMonth(), 1),
+      };
+    case "ULTIMOS_7":
+      return {
+        inicio: new Date(inicioHoje.getTime() - 6 * 24 * 60 * 60 * 1000),
+        fim: new Date(agora.getTime() + 1),
+      };
+    case "ULTIMOS_30":
+      return {
+        inicio: new Date(inicioHoje.getTime() - 29 * 24 * 60 * 60 * 1000),
+        fim: new Date(agora.getTime() + 1),
+      };
+    case "TODOS":
       return null;
   }
 };
 
+const registroNoPeriodo = (registro: RegistroHora, periodicidade: Periodicidade) => {
+  const intervalo = obterIntervaloPeriodicidade(periodicidade);
+  if (!intervalo) {
+    return true;
+  }
+
+  const inicioRegistro = new Date(registro.inicio).getTime();
+  return inicioRegistro >= intervalo.inicio.getTime() && inicioRegistro < intervalo.fim.getTime();
+};
+
+const iconMap = {
+  "layout-dashboard": LayoutDashboard,
+  smartphone: Smartphone,
+  palette: Palette,
+  "code-2": Code2,
+};
+
+const ProjetoIcone = ({ projeto }: { projeto: Projeto }) => {
+  const Icon = iconMap[projeto.icone as keyof typeof iconMap] ?? ClipboardList;
+  return (
+    <div className="flex h-8 w-8 items-center justify-center rounded-md border border-purple-300/25 bg-purple-500/10 text-purple-200">
+      <Icon className="h-4 w-4" />
+    </div>
+  );
+};
+
 const Projetos = () => {
+  const navigate = useNavigate();
   const {
     projetos,
     carregando: carregandoProjetos,
@@ -56,37 +167,84 @@ const Projetos = () => {
   const [modalProjeto, setModalProjeto] = useState<ModalProjeto>(null);
   const [projetoSelecionado, setProjetoSelecionado] = useState<Projeto | null>(null);
   const [excluindo, setExcluindo] = useState(false);
+  const [filtroStatus, setFiltroStatus] = useState<FiltroStatus>("TODOS");
+  const [periodicidade, setPeriodicidade] = useState<Periodicidade>("MES_ATUAL");
+  const [ordenacao, setOrdenacao] = useState<OrdenacaoProjetos>("PROJETO_ASC");
+  const [registrosPorProjeto, setRegistrosPorProjeto] = useState<Record<string, RegistroHora[]>>({});
 
-  // Filtros
-  const [clienteFiltro, setClienteFiltro] = useState<string>("");
-  const [buscaNome, setBuscaNome] = useState<string>("");
-
-  const carregarDados = async () => {
+  const carregarDados = useCallback(async () => {
     try {
       setCarregandoClientes(true);
       await Promise.all([
-        carregarProjetos().catch((err) => console.error("Erro ao carregar projetos:", err)),
-        listarClientes()
-          .then((lista) => setClientes(lista))
-          .catch((err) => console.error("Erro ao carregar clientes:", err)),
+        carregarProjetos(),
+        listarClientes().then((lista) => setClientes(lista)),
       ]);
+    } catch {
+      toast.error("Não foi possível carregar os dados de projetos.");
     } finally {
       setCarregandoClientes(false);
     }
-  };
+  }, [carregarProjetos]);
 
   useEffect(() => {
-    void carregarDados();
-  }, []);
+    queueMicrotask(() => {
+      void carregarDados();
+    });
+  }, [carregarDados]);
+
+  useEffect(() => {
+    if (projetos.length === 0) {
+      queueMicrotask(() => setRegistrosPorProjeto({}));
+      return;
+    }
+
+    let ativo = true;
+    Promise.all(
+      projetos.map(async (projeto) => {
+        const registros = await listarRegistrosPorProjeto(projeto.id ?? projeto.nome);
+        return [String(projeto.id), registros] as const;
+      }),
+    )
+      .then((entradas) => {
+        if (ativo) {
+          setRegistrosPorProjeto(Object.fromEntries(entradas));
+        }
+      })
+      .catch(() => {
+        if (ativo) {
+          setRegistrosPorProjeto({});
+        }
+      });
+
+    return () => {
+      ativo = false;
+    };
+  }, [projetos]);
+
+  const horasPorProjeto = useMemo(() => {
+    return Object.fromEntries(
+      Object.entries(registrosPorProjeto).map(([projetoId, registros]) => [
+        projetoId,
+        registros
+          .filter((registro) => registroNoPeriodo(registro, periodicidade))
+          .reduce((soma, registro) => soma + registro.duracao_minutos, 0),
+      ]),
+    );
+  }, [periodicidade, registrosPorProjeto]);
 
   const abrirCadastro = () => {
     setProjetoSelecionado(null);
     setModalProjeto("cadastro");
   };
 
-  const abrirModalProjeto = (tipo: Exclude<ModalProjeto, "cadastro" | null>, projeto: Projeto) => {
+  const abrirEdicao = (projeto: Projeto) => {
     setProjetoSelecionado(projeto);
-    setModalProjeto(tipo);
+    setModalProjeto("edicao");
+  };
+
+  const abrirExclusao = (projeto: Projeto) => {
+    setProjetoSelecionado(projeto);
+    setModalProjeto("exclusao");
   };
 
   const fecharModal = () => {
@@ -103,401 +261,308 @@ const Projetos = () => {
     try {
       setExcluindo(true);
       await deletarProjeto(projetoSelecionado.id ?? "");
-      toast.dismiss();
       toast.success("Projeto excluído com sucesso");
       fecharModal();
     } catch {
-      toast.dismiss();
       toast.error("Erro ao excluir projeto");
       setExcluindo(false);
     }
   };
 
-  const obterNomeCliente = (clienteId: number | string) => {
-    const cliente = clientes.find((c) => String(c.id ?? c.cnpj) === String(clienteId));
+  const obterNomeCliente = useCallback((clienteId: number | string) => {
+    const cliente = clientes.find((item) => String(item.id ?? item.cnpj) === String(clienteId));
     return cliente ? cliente.nome : `Cliente #${clienteId}`;
-  };
+  }, [clientes]);
 
-  const tituloModal =
-    modalProjeto === "edicao"
-      ? "Editar projeto"
-      : modalProjeto === "detalhes"
-        ? "Detalhes do projeto"
-        : modalProjeto === "exclusao"
-          ? "Excluir projeto"
-          : "Novo projeto";
+  const projetosFiltrados = useMemo(() => {
+    if (filtroStatus === "TODOS") {
+      return projetos;
+    }
+    return projetos.filter((projeto) => projeto.status === filtroStatus);
+  }, [filtroStatus, projetos]);
 
-  const projetosFiltrados = projetos.filter((projeto) => {
-    const correspondeCliente = clienteFiltro === "" || String(projeto.cliente_id) === clienteFiltro;
-    const correspondeNome = projeto.nome.toLowerCase().includes(buscaNome.toLowerCase());
-    return correspondeCliente && correspondeNome;
-  });
+  const projetosOrdenados = useMemo(() => {
+    const compararTexto = (a: string, b: string) => a.localeCompare(b, "pt-BR", { sensitivity: "base" });
 
+    return [...projetosFiltrados].sort((a, b) => {
+      switch (ordenacao) {
+        case "PROJETO_ASC":
+          return compararTexto(a.nome, b.nome);
+        case "PROJETO_DESC":
+          return compararTexto(b.nome, a.nome);
+        case "CLIENTE_ASC":
+          return compararTexto(obterNomeCliente(a.cliente_id), obterNomeCliente(b.cliente_id));
+        case "HORAS_DESC":
+          return (horasPorProjeto[String(b.id)] ?? 0) - (horasPorProjeto[String(a.id)] ?? 0);
+        case "HORAS_ASC":
+          return (horasPorProjeto[String(a.id)] ?? 0) - (horasPorProjeto[String(b.id)] ?? 0);
+        case "STATUS_ASC":
+          return ordemStatus[a.status] - ordemStatus[b.status] || compararTexto(a.nome, b.nome);
+      }
+    });
+  }, [horasPorProjeto, obterNomeCliente, ordenacao, projetosFiltrados]);
+
+  const ordenacaoAtiva = ordenacoes.find((item) => item.value === ordenacao) ?? ordenacoes[0];
+  const IconeOrdenacao = ordenacaoAtiva.Icone;
+  const totalHorasMinutos = Object.values(horasPorProjeto).reduce((soma, valor) => soma + valor, 0);
+  const faturamentoEstimado = projetos.reduce((soma, projeto) => soma + Number(projeto.valor || 0), 0);
   const carregando = carregandoProjetos || carregandoClientes;
-  const erro = erroProjetos;
 
   return (
-    <section className="flex flex-col gap-6">
-      <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+    <section className="flex flex-col gap-8">
+      <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
         <div>
-          <p className="text-sm font-semibold uppercase tracking-widest text-primary-hover">
-            Visão geral
+          <h1 className="text-3xl font-bold tracking-tight text-white">Projetos</h1>
+          <p className="mt-2 text-base text-slate-400">
+            Gerencie e acompanhe o progresso dos seus trabalhos.
           </p>
-          <h1 className="mt-2 text-3xl font-bold text-white">Projetos</h1>
         </div>
 
-        <button
-          type="button"
-          onClick={abrirCadastro}
-          className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-primary/15 transition hover:-translate-y-0.5 hover:bg-primary-hover"
-        >
-          Novo projeto
-        </button>
-      </div>
-
-      {/* Filtros e Busca */}
-      <div className="grid gap-4 rounded-lg border border-border-dark bg-slate-950/40 p-4 md:grid-cols-2 lg:grid-cols-3">
-        <div className="flex flex-col gap-1.5 text-left">
-          <label htmlFor="busca-nome" className="text-xs font-semibold uppercase tracking-wider text-gray-500">
-            Buscar por nome
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <label className="relative inline-flex h-10 items-center">
+            <CalendarDays className="pointer-events-none absolute left-4 h-4 w-4 text-slate-300" />
+            <select
+              value={periodicidade}
+              onChange={(event) => setPeriodicidade(event.target.value as Periodicidade)}
+              className="h-10 appearance-none rounded-md border border-slate-700 bg-[#172033] pl-10 pr-9 text-sm font-semibold text-slate-200 outline-none transition hover:border-purple-300/40 focus:border-purple-300/60 focus:ring-3 focus:ring-purple-400/15"
+              aria-label="Selecionar periodicidade"
+            >
+              {periodicidades.map((item) => (
+                <option key={item.value} value={item.value}>
+                  {item.label}
+                </option>
+              ))}
+            </select>
+            <ChevronDown className="pointer-events-none absolute right-3 h-4 w-4 text-slate-400" />
           </label>
-          <input
-            id="busca-nome"
-            type="text"
-            placeholder="Nome do projeto..."
-            value={buscaNome}
-            onChange={(e) => setBuscaNome(e.target.value)}
-            className="w-full bg-slate-900/40 border border-white/5 rounded-md px-3.5 py-2 text-sm text-gray-100 placeholder-gray-500 outline-none transition-all duration-200 focus:border-primary/50 focus:bg-slate-900/60"
-          />
-        </div>
-
-        <div className="flex flex-col gap-1.5 text-left">
-          <label htmlFor="filtro-cliente" className="text-xs font-semibold uppercase tracking-wider text-gray-500">
-            Filtrar por cliente
-          </label>
-          <select
-            id="filtro-cliente"
-            value={clienteFiltro}
-            onChange={(e) => setClienteFiltro(e.target.value)}
-            className="w-full bg-slate-900/40 border border-white/5 rounded-md px-3.5 py-2 text-sm text-gray-100 outline-none transition-all duration-200 focus:border-primary/50 focus:bg-slate-900/60"
-          >
-            <option value="" className="bg-slate-950 text-gray-400">Todos os clientes</option>
-            {clientes.map((c) => (
-              <option key={c.id ?? c.cnpj} value={String(c.id ?? c.cnpj)} className="bg-slate-950 text-white">
-                {c.nome}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
-
-      <div className="overflow-hidden rounded-lg border border-border-dark bg-card-dark shadow-2xl shadow-black/20 backdrop-blur">
-        <div className="flex items-center justify-between border-b border-white/10 px-4 py-4 md:px-5">
-          <h2 className="text-lg font-semibold text-white">Projetos cadastrados</h2>
           <button
             type="button"
-            onClick={() => void carregarDados()}
-            className="rounded-md border border-white/10 px-3 py-1.5 text-sm font-semibold text-gray-300 transition hover:border-primary/40 hover:bg-primary/10 hover:text-white"
+            onClick={abrirCadastro}
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-purple-500 px-5 text-sm font-semibold text-white shadow-lg shadow-purple-500/25 transition hover:bg-purple-400"
           >
-            Atualizar
+            <Plus className="h-4 w-4" />
+            Novo Projeto
           </button>
+        </div>
+      </div>
+
+      <div className="grid gap-5 lg:grid-cols-3">
+        <div className="rounded-lg border border-slate-700 bg-[#202b3f] p-6 shadow-xl shadow-black/15">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.18em] text-slate-400">
+                Projetos em andamento
+              </p>
+              <p className="mt-3 text-3xl font-bold text-white">
+                {projetos.filter((projeto) => projeto.status === "EM_ANDAMENTO").length}
+              </p>
+            </div>
+            <ClipboardList className="h-11 w-11 text-slate-600" />
+          </div>
+        </div>
+        <div className="rounded-lg border border-slate-700 bg-[#202b3f] p-6 shadow-xl shadow-black/15">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.18em] text-slate-400">
+                Horas registradas no período
+              </p>
+              <p className="mt-3 text-3xl font-bold text-white">{formatarHorasDecimais(totalHorasMinutos)}</p>
+            </div>
+            <Clock3 className="h-11 w-11 text-slate-600" />
+          </div>
+        </div>
+        <div className="rounded-lg border border-slate-700 bg-[#202b3f] p-6 shadow-xl shadow-black/15">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.18em] text-slate-400">
+                Faturamento estimado
+              </p>
+              <p className="mt-3 text-3xl font-bold text-white">{formatarMoeda(faturamentoEstimado)}</p>
+            </div>
+            <Banknote className="h-11 w-11 text-slate-600" />
+          </div>
+        </div>
+      </div>
+
+      <div className="overflow-hidden rounded-lg border border-slate-700 bg-[#202b3f] shadow-2xl shadow-black/20">
+        <div className="flex flex-col gap-4 border-b border-slate-700 px-4 py-4 md:flex-row md:items-center md:justify-between">
+          <div className="flex flex-wrap gap-2">
+            {tabs.map((tab) => (
+              <button
+                key={tab.value}
+                type="button"
+                onClick={() => setFiltroStatus(tab.value)}
+                className={`rounded-md px-3.5 py-2 text-sm font-medium transition ${
+                  filtroStatus === tab.value
+                    ? "bg-slate-600 text-white"
+                    : "text-slate-400 hover:bg-white/5 hover:text-slate-100"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+          <label className="relative inline-flex h-9 items-center">
+            <IconeOrdenacao className="pointer-events-none absolute left-3 h-4 w-4 text-slate-300" />
+            <select
+              value={ordenacao}
+              onChange={(event) => setOrdenacao(event.target.value as OrdenacaoProjetos)}
+              className="h-9 appearance-none rounded-md border border-slate-700 bg-[#172033] pl-9 pr-8 text-sm font-semibold text-slate-200 outline-none transition hover:border-purple-300/40 focus:border-purple-300/60 focus:ring-3 focus:ring-purple-400/15"
+              aria-label="Ordenar projetos"
+              title={`Ordenar: ${ordenacaoAtiva.label}`}
+            >
+              {ordenacoes.map((item) => (
+                <option key={item.value} value={item.value}>
+                  {item.label}
+                </option>
+              ))}
+            </select>
+            <ChevronDown className="pointer-events-none absolute right-2.5 h-4 w-4 text-slate-400" />
+          </label>
+        </div>
+
+        <div className="hidden grid-cols-[minmax(220px,1.2fr)_minmax(160px,0.9fr)_minmax(150px,0.7fr)_minmax(120px,0.55fr)_120px] border-b border-slate-700 px-6 py-4 text-xs font-bold uppercase tracking-[0.16em] text-slate-400 lg:grid">
+          <span>Projeto</span>
+          <span>Cliente</span>
+          <span>Status</span>
+          <span>Total horas</span>
+          <span className="text-right">Ações</span>
         </div>
 
         {carregando ? (
-          <div className="grid gap-3 p-4 md:p-5">
-            {Array.from({ length: 3 }).map((_, index) => (
-              <div
-                key={index}
-                className="h-16 animate-pulse rounded-md bg-slate-900/70"
-              />
+          <div className="grid gap-3 p-5">
+            {Array.from({ length: 4 }).map((_, index) => (
+              <div key={index} className="h-14 animate-pulse rounded-md bg-slate-800/80" />
             ))}
           </div>
-        ) : erro ? (
-          <div className="p-6 text-center">
-            <p className="text-sm text-red-300">{erro}</p>
-          </div>
-        ) : projetosFiltrados.length === 0 ? (
-          <div className="flex flex-col items-center gap-4 p-8 text-center">
-            <div className="flex h-12 w-12 items-center justify-center rounded-md border border-primary/30 bg-primary/15 text-xl text-primary-hover">
-              ＋
-            </div>
-            <div>
-              <h3 className="text-lg font-semibold text-white">
-                Nenhum projeto encontrado
-              </h3>
-              <p className="mt-1 text-sm text-gray-500">
-                {projetos.length === 0
-                  ? "Cadastre um novo projeto para começar a gerenciar."
-                  : "Nenhum projeto corresponde aos filtros aplicados."}
-              </p>
-            </div>
-            {projetos.length === 0 && (
-              <button
-                type="button"
-                onClick={abrirCadastro}
-                className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-primary-hover"
-              >
-                Cadastrar projeto
-              </button>
-            )}
+        ) : erroProjetos ? (
+          <div className="p-8 text-center text-sm text-rose-200">{erroProjetos}</div>
+        ) : projetosOrdenados.length === 0 ? (
+          <div className="p-10 text-center">
+            <p className="text-lg font-semibold text-white">Nenhum projeto encontrado</p>
+            <p className="mt-2 text-sm text-slate-400">Crie um projeto ou ajuste o filtro selecionado.</p>
           </div>
         ) : (
-          <div className="divide-y divide-white/10">
-            {projetosFiltrados.map((projeto) => (
-              <article
-                key={projeto.id ?? projeto.nome}
-                className="grid gap-4 px-4 py-4 transition hover:bg-white/[0.03] md:grid-cols-[minmax(0,1.2fr)_minmax(120px,0.7fr)_minmax(120px,0.6fr)_minmax(120px,0.6fr)_auto_auto] md:items-center md:px-5"
-              >
-                <div className="min-w-0">
-                  <h3 className="truncate text-base font-semibold text-white">
-                    {projeto.nome}
-                  </h3>
-                  <p className="mt-1 truncate text-sm text-gray-400">
+          <div className="divide-y divide-slate-700/80">
+            {projetosOrdenados.map((projeto) => {
+              const status = statusConfig[projeto.status];
+              const totalHoras = horasPorProjeto[String(projeto.id)] ?? 0;
+
+              return (
+                <article
+                  key={projeto.id ?? projeto.nome}
+                  className="grid gap-4 px-5 py-4 transition hover:bg-white/[0.03] lg:grid-cols-[minmax(220px,1.2fr)_minmax(160px,0.9fr)_minmax(150px,0.7fr)_minmax(120px,0.55fr)_120px] lg:items-center lg:px-6"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <ProjetoIcone projeto={projeto} />
+                    <div className="min-w-0">
+                      <h2 className="truncate text-sm font-semibold text-white">{projeto.nome}</h2>
+                      <p className="mt-1 truncate text-xs text-slate-500 lg:hidden">
+                        {obterNomeCliente(projeto.cliente_id)}
+                      </p>
+                    </div>
+                  </div>
+                  <p className="hidden truncate text-sm text-slate-400 lg:block">
                     {obterNomeCliente(projeto.cliente_id)}
                   </p>
-                </div>
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-white">
-                    {formatarMoeda(projeto.valor)}
-                  </p>
-                  <p className="mt-0.5 text-xs text-gray-500">
-                    {obterTipoContratoTexto(projeto.tipo_contrato)}
-                  </p>
-                </div>
-                {projeto.repo?.trim() ? (
-                  <a
-                    href={projeto.repo}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="min-w-0 truncate text-sm font-medium text-primary-hover transition hover:text-white"
-                  >
-                    Repositório
-                  </a>
-                ) : (
-                  <span className="text-sm text-gray-500">Sem repositório</span>
-                )}
-                <div>
-                  {obterStatusBadge(projeto.status)}
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => abrirModalProjeto("detalhes", projeto)}
-                    className="flex h-9 w-9 items-center justify-center rounded-md border border-white/10 text-gray-300 transition hover:border-primary/40 hover:bg-primary/10 hover:text-white"
-                    aria-label={`Ver detalhes do projeto ${projeto.nome}`}
-                    title="Detalhes"
-                  >
-                    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                      <path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-                      <path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" stroke="currentColor" strokeWidth="1.8" />
-                    </svg>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => abrirModalProjeto("edicao", projeto)}
-                    className="flex h-9 w-9 items-center justify-center rounded-md border border-white/10 text-gray-300 transition hover:border-primary/40 hover:bg-primary/10 hover:text-white"
-                    aria-label={`Editar projeto ${projeto.nome}`}
-                    title="Editar"
-                  >
-                    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                      <path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3Z" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-                      <path d="m14 8 2 2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-                    </svg>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => abrirModalProjeto("exclusao", projeto)}
-                    className="flex h-9 w-9 items-center justify-center rounded-md border border-white/10 text-gray-300 transition hover:border-[#fb7185] hover:bg-[#fb7185]/10 hover:text-[#fecdd3]"
-                    aria-label={`Excluir projeto ${projeto.nome}`}
-                    title="Excluir"
-                  >
-                    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                      <path d="M4 7h16M9 7V5h6v2M10 11v6M14 11v6M6 7l1 13h10l1-13" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
-                  </button>
-                </div>
-              </article>
-            ))}
+                  <span className={`inline-flex w-fit items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${status.classe}`}>
+                    <span className="h-1.5 w-1.5 rounded-full bg-current" />
+                    {status.label}
+                  </span>
+                  <p className="text-sm text-slate-300">{formatarHorasDecimais(totalHoras)}</p>
+                  <div className="flex items-center gap-2 lg:justify-end">
+                    <button
+                      type="button"
+                      onClick={() => abrirEdicao(projeto)}
+                      className="flex h-8 w-8 items-center justify-center rounded-md text-slate-400 transition hover:bg-white/5 hover:text-white"
+                      aria-label={`Editar projeto ${projeto.nome}`}
+                      title="Editar"
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => abrirExclusao(projeto)}
+                      className="flex h-8 w-8 items-center justify-center rounded-md text-slate-400 transition hover:bg-rose-400/10 hover:text-rose-200"
+                      aria-label={`Excluir projeto ${projeto.nome}`}
+                      title="Excluir"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/projetos/${projeto.id}`)}
+                      className="flex h-8 w-8 items-center justify-center rounded-md text-slate-400 transition hover:bg-purple-400/10 hover:text-purple-100"
+                      aria-label={`Ver detalhes do projeto ${projeto.nome}`}
+                      title="Detalhes"
+                    >
+                      <Eye className="h-4 w-4" />
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
           </div>
         )}
       </div>
 
       {modalProjeto ? (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#020817]/75 p-3 backdrop-blur-md sm:p-4"
           role="dialog"
           aria-modal="true"
-          aria-labelledby="titulo-cadastro-projeto"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) {
               fecharModal();
             }
           }}
         >
-          <div className={`w-full ${modalProjeto === "exclusao" ? "max-w-lg" : "max-w-4xl"}`}>
-            <div className="mb-4 flex items-center justify-between gap-4">
-              <div>
-                <p className="text-sm font-semibold uppercase tracking-widest text-primary-hover">
-                  Projetos
-                </p>
-                <h2
-                  id="titulo-cadastro-projeto"
-                  className="mt-2 text-2xl font-bold text-white"
+          {modalProjeto === "exclusao" && projetoSelecionado ? (
+            <div className="w-full max-w-md rounded-lg border border-rose-300/30 bg-[#20293a] p-6 text-left shadow-2xl shadow-black/40">
+              <h2 className="text-xl font-bold text-white">Excluir projeto</h2>
+              <p className="mt-3 text-sm text-slate-300">
+                Excluir <strong className="text-white">{projetoSelecionado.nome}</strong>? Essa ação remove também os registros associados.
+              </p>
+              <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                <button
+                  type="button"
+                  onClick={fecharModal}
+                  disabled={excluindo}
+                  className="inline-flex h-10 items-center justify-center rounded-md border border-slate-600 px-5 text-sm font-semibold text-slate-200 transition hover:bg-white/5 disabled:opacity-60"
                 >
-                  {tituloModal}
-                </h2>
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void confirmarExclusao()}
+                  disabled={excluindo}
+                  className="inline-flex h-10 items-center justify-center rounded-md bg-rose-500 px-5 text-sm font-semibold text-white transition hover:bg-rose-400 disabled:opacity-60"
+                >
+                  {excluindo ? "Excluindo..." : "Excluir"}
+                </button>
               </div>
+            </div>
+          ) : (
+            <div className="relative w-full max-w-[820px]">
               <button
                 type="button"
                 onClick={fecharModal}
-                className="flex h-10 w-10 items-center justify-center rounded-md border border-white/10 text-gray-300 transition hover:border-primary/40 hover:bg-primary/10 hover:text-white"
+                className="absolute right-4 top-4 z-10 flex h-9 w-9 items-center justify-center rounded-md text-slate-300 transition hover:bg-white/5 hover:text-white sm:right-5"
                 aria-label="Fechar modal"
               >
-                <svg
-                  className="h-5 w-5"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  aria-hidden="true"
-                >
-                  <path
-                    d="M6 6l12 12M18 6L6 18"
-                    stroke="currentColor"
-                    strokeWidth="2.2"
-                    strokeLinecap="round"
-                  />
-                </svg>
+                <X className="h-5 w-5" />
               </button>
+              <FormularioProjeto
+                modo={modalProjeto === "edicao" ? "edicao" : "cadastro"}
+                projetoInicial={modalProjeto === "edicao" ? projetoSelecionado ?? undefined : undefined}
+                onCancel={fecharModal}
+                onSuccess={() => {
+                  fecharModal();
+                  void carregarDados();
+                }}
+              />
             </div>
-
-            {modalProjeto === "cadastro" ? (
-              <FormularioProjeto
-                onCancel={fecharModal}
-                onSuccess={() => {
-                  fecharModal();
-                  void carregarDados();
-                }}
-              />
-            ) : null}
-
-            {modalProjeto === "edicao" && projetoSelecionado ? (
-              <FormularioProjeto
-                modo="edicao"
-                projetoInicial={projetoSelecionado}
-                onCancel={fecharModal}
-                onSuccess={() => {
-                  fecharModal();
-                  void carregarDados();
-                }}
-              />
-            ) : null}
-
-            {modalProjeto === "detalhes" && projetoSelecionado ? (
-              <div className="rounded-lg border border-border-dark bg-card-dark p-4 shadow-2xl shadow-black/20 backdrop-blur md:p-6 text-left">
-                <dl className="grid gap-4 md:grid-cols-2">
-                  <div>
-                    <dt className="text-sm text-gray-400 font-medium">Nome do Projeto</dt>
-                    <dd className="mt-1 text-base font-semibold text-white">
-                      {projetoSelecionado.nome}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-sm text-gray-400 font-medium">Cliente</dt>
-                    <dd className="mt-1 text-base text-gray-100">
-                      {obterNomeCliente(projetoSelecionado.cliente_id)}
-                    </dd>
-                  </div>
-                  <div className="md:col-span-2">
-                    <dt className="text-sm text-gray-400 font-medium">Descrição</dt>
-                    <dd className="mt-1 text-base text-gray-100 whitespace-pre-wrap">
-                      {projetoSelecionado.descricao}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-sm text-gray-400 font-medium">Valor do Projeto</dt>
-                    <dd className="mt-1 text-base font-semibold text-white">
-                      {formatarMoeda(projetoSelecionado.valor)}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-sm text-gray-400 font-medium">Tipo de Contrato</dt>
-                    <dd className="mt-1 text-base text-gray-100">
-                      {obterTipoContratoTexto(projetoSelecionado.tipo_contrato)}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-sm text-gray-400 font-medium">Status</dt>
-                    <dd className="mt-1">
-                      {obterStatusBadge(projetoSelecionado.status)}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-sm text-gray-400 font-medium">Repositório (Repo)</dt>
-                    <dd className="mt-1 min-w-0 text-base">
-                      {projetoSelecionado.repo?.trim() ? (
-                        <a
-                          href={projetoSelecionado.repo}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="break-words font-medium text-primary-hover transition hover:text-white"
-                        >
-                          {projetoSelecionado.repo}
-                        </a>
-                      ) : (
-                        <span className="text-gray-500">Sem repositório cadastrado</span>
-                      )}
-                    </dd>
-                  </div>
-                </dl>
-
-                <div className="mt-6 flex justify-end gap-3 border-t border-white/10 pt-5">
-                  <button
-                    type="button"
-                    onClick={() => setModalProjeto("edicao")}
-                    className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-primary-hover"
-                  >
-                    Editar projeto
-                  </button>
-                  <button
-                    type="button"
-                    onClick={fecharModal}
-                    className="inline-flex items-center justify-center rounded-md border border-white/10 px-4 py-2.5 text-sm font-semibold text-gray-300 transition hover:border-white/20 hover:bg-white/5 hover:text-white"
-                  >
-                    Fechar
-                  </button>
-                </div>
-              </div>
-            ) : null}
-
-            {modalProjeto === "exclusao" && projetoSelecionado ? (
-              <div className="rounded-lg border border-[#fb7185]/40 bg-card-dark p-5 shadow-2xl shadow-black/20 backdrop-blur text-left">
-                <p className="text-sm text-gray-300">
-                  Excluir o projeto <strong className="text-white">{projetoSelecionado.nome}</strong>?
-                </p>
-                <p className="mt-2 text-sm text-gray-500">
-                  Essa ação remove o projeto permanentemente da lista.
-                </p>
-
-                <div className="mt-6 flex flex-col-reverse gap-3 border-t border-white/10 pt-5 sm:flex-row sm:justify-end">
-                  <button
-                    type="button"
-                    onClick={fecharModal}
-                    disabled={excluindo}
-                    className="inline-flex items-center justify-center rounded-md border border-white/10 px-4 py-2.5 text-sm font-semibold text-gray-300 transition hover:border-white/20 hover:bg-white/5 hover:text-white"
-                  >
-                    Cancelar
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void confirmarExclusao()}
-                    disabled={excluindo}
-                    className="inline-flex items-center justify-center rounded-md bg-[#e11d48] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#be123c] disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    {excluindo ? "Excluindo..." : "Excluir projeto"}
-                  </button>
-                </div>
-              </div>
-            ) : null}
-          </div>
+          )}
         </div>
       ) : null}
     </section>
