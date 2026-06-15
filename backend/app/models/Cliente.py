@@ -1,5 +1,5 @@
 from .Base import Base, IdMixin, TimestampMixin
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy import String, ForeignKey, UniqueConstraint
 
 class Cliente(Base, IdMixin, TimestampMixin):
@@ -31,3 +31,5 @@ class Cliente(Base, IdMixin, TimestampMixin):
         UniqueConstraint("usuario_id", "nome", name="cliente_nome"),
         UniqueConstraint("usuario_id", "cnpj", name="cliente_cnpj")
     )
+
+    projetos: Mapped[list["Projeto"]] = relationship(back_populates="cliente", cascade="all, delete-orphan")

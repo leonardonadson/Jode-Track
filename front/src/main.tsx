@@ -7,6 +7,8 @@ import "./index.css";
 import Login from "./pages/Login.tsx";
 import Cadastro from "./pages/Cadastro.tsx";
 import Dashboard from "./pages/Dashboard.tsx";
+import Projetos from "./pages/Projetos.tsx";
+import ProjetoDetalhes from "./pages/ProjetoDetalhes.tsx";
 import LayoutAutenticado from "./components/LayoutAutenticado.tsx";
 import RotaProtegida from "./routes/RotaProtegida.tsx";
 import RedirecionamentoInicial from "./routes/RedirecionamentoInicial.tsx";
@@ -36,6 +38,14 @@ const router = createBrowserRouter([
               {
                 path: "dashboard",
                 element: <Dashboard />,
+              },
+              {
+                path: "projetos",
+                element: <Projetos />,
+              },
+              {
+                path: "projetos/:id",
+                element: <ProjetoDetalhes />,
               },
             ],
           },
