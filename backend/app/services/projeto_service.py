@@ -50,6 +50,10 @@ class ProjetoService:
         
         return await self.repository.listar_por_cliente(usuario_id, cliente_id)
 
+    async def listar_projetos(self, usuario_id: int) -> list[Projeto]:
+        """Devolve todos os projetos do usuário logado."""
+        return await self.repository.listar_por_usuario(usuario_id)
+
     async def obter_projeto_por_id(self, projeto_id: int, usuario_id: int) -> Projeto:
         """Busca um projeto específico e lança Erro 404 se não achar ou não for do usuário."""
         projeto = await self.repository.obter_por_id(projeto_id, usuario_id)

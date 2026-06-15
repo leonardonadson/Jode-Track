@@ -32,6 +32,15 @@ class ProjetoRepository:
         except SQLAlchemyError:
             raise
 
+    async def listar_por_usuario(self, usuario_id: int) -> list[Projeto]:
+        """Retorna todos os projetos pertencentes ao usuário."""
+        try:
+            query = select(Projeto).where(Projeto.usuario_id == usuario_id)
+            result = await self.session.execute(query)
+            return list(result.scalars().all())
+        except SQLAlchemyError:
+            raise
+
     async def obter_por_id(self, projeto_id: int, usuario_id: int) -> Projeto | None:
         """Retorna um projeto específico, garantindo que ele pertence ao usuário que pediu."""
         try:

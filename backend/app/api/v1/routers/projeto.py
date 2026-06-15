@@ -28,6 +28,19 @@ async def cadastrar_projeto(
 
 
 @router.get(
+    "/",
+    summary="Lista os projetos do usuário logado",
+    response_model=list[ProjetoResponse],
+)
+async def listar_projetos(
+    usuario_logado: CurrentUserDep,
+    projeto_service: ProjetoServiceDep,
+):
+    """Retorna todos os projetos cadastrados pelo usuário autenticado."""
+    return await projeto_service.listar_projetos(usuario_logado.id)
+
+
+@router.get(
     "/cliente/{cliente_id}",
     summary="Lista os projetos de um cliente",
     response_model=list[ProjetoResponse],
