@@ -34,6 +34,10 @@ class TimerManualRequest(BaseModel):
         return self
 
 
+class TimerUpdateRequest(TimerManualRequest):
+    """Payload para edição de um registro de horas já finalizado."""
+
+
 class TimerResponse(BaseModel):
     """Representação completa de um RegistroHoras retornado pela API."""
 
@@ -47,5 +51,5 @@ class TimerResponse(BaseModel):
     duracao_minutos: int | None
     descricao: str | None
     deletado_em: datetime | None
-    created_at: datetime
-    updated_at: datetime
+    criado_em: datetime
+    atualizado_em: datetime
