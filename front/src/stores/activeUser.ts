@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { createJSONStorage, persist } from "zustand/middleware";
 
 interface UsuarioAtivo {
   id?: number | string;
@@ -22,10 +23,22 @@ type Acoes = {
   reset: () => void;
 };
 
-export const useActiveUser = create<typeof userInicial & Acoes>()((set) => ({
-  usuario: userInicial.usuario,
-  token: userInicial.token,
-  setUsuario: (usuario: UsuarioAtivo) => set({ usuario }),
-  setToken: (token: string) => set({ token }),
-  reset: () => set(userInicial),
-}));
+export const useActiveUser = create<typeof userInicial & Acoes>()(
+  persist(
+    (set) => ({
+      usuario: userInicial.usuario,
+      token: userInicial.token,
+      setUsuario: (usuario: UsuarioAtivo) => set({ usuario }),
+      setToken: (token: string) => set({ token }),
+      reset: () => set(userInicial),
+    }),
+    {
+      name: "jode-track-auth",
+      storage: createJSONStorage(() => localStorage),
+      partialize: (state) => ({
+        usuario: state.usuario,
+        token: state.token,
+      }),
+    },
+  ),
+);
