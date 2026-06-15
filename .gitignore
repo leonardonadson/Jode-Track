@@ -3,4 +3,7 @@ node_modules
 GEMINI.md
 
 .env
+.env.*
+!.env.*.example
+.venv
 __pycache__

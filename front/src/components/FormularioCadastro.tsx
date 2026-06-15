@@ -1,4 +1,5 @@
 import Input from "./Input";
+import axios from "axios";
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import toast from "react-hot-toast";
@@ -92,8 +93,13 @@ const FormularioCadastro = () => {
         });
         toast.success("Cadastro bem sucedido");
         navigate("/login");
-      } catch {
-        toast.error("Erro no cadastro");
+      } catch (error) {
+        const mensagemErro =
+          axios.isAxiosError(error) && typeof error.response?.data?.detail === "string"
+            ? error.response.data.detail
+            : "Erro no cadastro";
+
+        toast.error(mensagemErro);
       }
     }
   };

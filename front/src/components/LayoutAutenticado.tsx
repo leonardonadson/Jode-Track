@@ -1,5 +1,7 @@
+import { BriefcaseBusiness, Headphones, Settings, Users } from "lucide-react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useActiveUser } from "../stores/activeUser";
+import AvisoTimerAtivo from "./AvisoTimerAtivo";
 
 const LayoutAutenticado = () => {
   const navigate = useNavigate();
@@ -21,7 +23,7 @@ const LayoutAutenticado = () => {
   return (
     <div className="min-h-screen bg-bg-dark text-gray-100">
       <div className="grid min-h-screen grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)]">
-        <aside className="border-b border-border-dark bg-slate-950/70 px-4 py-4 backdrop-blur lg:border-b-0 lg:border-r lg:px-5 lg:py-6">
+        <aside className="flex flex-col border-b border-border-dark bg-slate-950/70 px-4 py-4 backdrop-blur lg:sticky lg:top-0 lg:h-screen lg:self-start lg:overflow-hidden lg:border-b-0 lg:border-r lg:px-5 lg:py-6">
           <div className="flex items-center justify-between gap-4 lg:block">
             <div>
               <p className="text-xs font-semibold uppercase tracking-widest text-primary-hover">
@@ -37,23 +39,33 @@ const LayoutAutenticado = () => {
                 `${linkBase} ${isActive ? linkAtivo : linkInativo}`
               }
             >
-              <svg
-                className="h-4 w-4"
-                viewBox="0 0 24 24"
-                fill="none"
-                aria-hidden="true"
-              >
-                <path
-                  d="M16 11a4 4 0 1 0-3.2-6.4M8 13a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM2 20a6 6 0 0 1 12 0M14 20a5 5 0 0 1 8 0"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
+              <Users className="h-4 w-4" />
               Clientes
             </NavLink>
+
+            <NavLink
+              to="/projetos"
+              className={({ isActive }) =>
+                `${linkBase} ${isActive ? linkAtivo : linkInativo}`
+              }
+            >
+              <BriefcaseBusiness className="h-4 w-4" />
+              Projetos
+            </NavLink>
           </nav>
+
+          <div className="mt-auto hidden pt-10 lg:block">
+            <div className="grid gap-2">
+              <span className={`${linkBase} text-gray-400`}>
+                <Settings className="h-4 w-4" />
+                Configurações
+              </span>
+              <span className={`${linkBase} text-gray-400`}>
+                <Headphones className="h-4 w-4" />
+                Suporte
+              </span>
+            </div>
+          </div>
         </aside>
 
         <div className="flex min-w-0 flex-col">
@@ -84,6 +96,7 @@ const LayoutAutenticado = () => {
           </main>
         </div>
       </div>
+      <AvisoTimerAtivo />
     </div>
   );
 };
