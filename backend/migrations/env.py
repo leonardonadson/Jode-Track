@@ -14,6 +14,7 @@ from app.models.Base import Base
 from app.models.Cliente import Cliente
 from app.models.Usuario import Usuario
 from app.models.Projeto import Projeto
+from app.models.RegistroHoras import RegistroHoras
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
