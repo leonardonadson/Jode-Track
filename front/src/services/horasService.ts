@@ -16,8 +16,8 @@ export type OrigemRegistroHora = "TIMER" | "MANUAL";
 export interface RegistroHora {
   id?: string | number;
   projeto_id: string | number;
-  categoria_id: string | number;
-  categoria_nome: string;
+  categoria_id?: string | number;
+  categoria_nome?: string;
   descricao: string;
   inicio: string;
   fim: string;
@@ -35,7 +35,7 @@ export interface TimerAtivo {
 
 export interface DadosRegistroManualHora {
   projeto_id: string | number;
-  categoria_id: string | number;
+  categoria_id?: string | number;
   descricao: string;
   inicio: string;
   fim: string;
@@ -44,17 +44,49 @@ export interface DadosRegistroManualHora {
 export interface DadosPararTimer {
   timer_id: string | number;
   descricao: string;
-  categoria_id: string | number;
+  categoria_id?: string | number;
 }
 
-type RespostaListaRegistros = RegistroHora[] | { data: RegistroHora[] };
-type RespostaTimerAtivo = TimerAtivo | null | { data: TimerAtivo | null };
+interface ApiRegistroHora {
+  id?: string | number;
+  usuario_id?: string | number;
+  projeto_id: string | number;
+  descricao?: string | null;
+  inicio: string;
+  fim?: string | null;
+  duracao_minutos?: number | null;
+  deletado_em?: string | null;
+  criado_em?: string;
+  atualizado_em?: string;
+}
+
+type RespostaListaRegistros = ApiRegistroHora[] | { data: ApiRegistroHora[] };
+type RespostaTimerAtivo = ApiRegistroHora | null | { data: ApiRegistroHora | null };
+
+const normalizarRegistro = (registro: ApiRegistroHora): RegistroHora => ({
+  id: registro.id,
+  projeto_id: registro.projeto_id,
+  categoria_id: "geral",
+  categoria_nome: "Geral",
+  descricao: registro.descricao ?? "",
+  inicio: registro.inicio,
+  fim: registro.fim ?? "",
+  duracao_minutos: registro.duracao_minutos ?? 0,
+  origem: "TIMER",
+  criado_em: registro.criado_em,
+  atualizado_em: registro.atualizado_em,
+});
+
+const normalizarPayloadRegistro = (dados: DadosRegistroManualHora) => ({
+  projeto_id: dados.projeto_id,
+  descricao: dados.descricao,
+  inicio: dados.inicio,
+  fim: dados.fim,
+});
 
 const normalizarLista = (dados: RespostaListaRegistros): RegistroHora[] => {
-  if (Array.isArray(dados)) {
-    return dados;
-  }
-  return dados.data || [];
+  const lista = Array.isArray(dados) ? dados : dados.data || [];
+  return lista.map(normalizarRegistro);
 };
 
 const normalizarTimer = (dados: RespostaTimerAtivo): TimerAtivo | null => {
@@ -62,16 +94,20 @@ const normalizarTimer = (dados: RespostaTimerAtivo): TimerAtivo | null => {
     return null;
   }
   if ("data" in dados) {
-    return dados.data;
+    return dados.data ? normalizarTimer(dados.data) : null;
   }
-  return dados;
+  return {
+    id: dados.id ?? "",
+    projeto_id: dados.projeto_id,
+    inicio: dados.inicio,
+  };
 };
 
 export const listarRegistrosPorProjeto = async (
   projetoId: string | number,
 ): Promise<RegistroHora[]> => {
   const response = await baseApi.get<RespostaListaRegistros>(
-    `/projetos/${encodeURIComponent(String(projetoId))}/horas`,
+    `/horas/projeto/${encodeURIComponent(String(projetoId))}`,
   );
   return normalizarLista(response.data);
 };
@@ -79,19 +115,22 @@ export const listarRegistrosPorProjeto = async (
 export const criarRegistroManual = async (
   dados: DadosRegistroManualHora,
 ): Promise<RegistroHora> => {
-  const response = await baseApi.post<RegistroHora>("/horas", dados);
-  return response.data;
+  const response = await baseApi.post<ApiRegistroHora>(
+    "/horas/manual",
+    normalizarPayloadRegistro(dados),
+  );
+  return normalizarRegistro(response.data);
 };
 
 export const atualizarRegistroHora = async (
   identificador: string | number,
   dados: DadosRegistroManualHora,
 ): Promise<RegistroHora> => {
-  const response = await baseApi.patch<RegistroHora>(
+  const response = await baseApi.patch<ApiRegistroHora>(
     `/horas/${encodeURIComponent(String(identificador))}`,
-    dados,
+    normalizarPayloadRegistro(dados),
   );
-  return response.data;
+  return normalizarRegistro(response.data);
 };
 
 export const excluirRegistroHora = async (identificador: string | number): Promise<void> => {
@@ -102,18 +141,25 @@ export const buscarTimerAtivo = async (
   projetoId?: string | number,
 ): Promise<TimerAtivo | null> => {
   const suffix = projetoId ? `?projeto_id=${encodeURIComponent(String(projetoId))}` : "";
-  const response = await baseApi.get<RespostaTimerAtivo>(`/projetos/timer-ativo${suffix}`);
+  const response = await baseApi.get<RespostaTimerAtivo>(`/horas/timer/ativo${suffix}`);
   return normalizarTimer(response.data);
 };
 
 export const iniciarTimer = async (projetoId: string | number): Promise<TimerAtivo> => {
-  const response = await baseApi.post<TimerAtivo>("/horas/timer/iniciar", {
+  const response = await baseApi.post<ApiRegistroHora>("/horas/timer/iniciar", {
     projeto_id: projetoId,
   });
-  return response.data;
+  const timer = normalizarTimer(response.data);
+  if (!timer) {
+    throw new Error("Timer não retornado pela API.");
+  }
+  return timer;
 };
 
 export const pararTimer = async (dados: DadosPararTimer): Promise<RegistroHora> => {
-  const response = await baseApi.post<RegistroHora>("/horas/timer/parar", dados);
-  return response.data;
+  const response = await baseApi.post<ApiRegistroHora>(
+    `/horas/timer/${encodeURIComponent(String(dados.timer_id))}/parar`,
+    { descricao: dados.descricao },
+  );
+  return normalizarRegistro(response.data);
 };
