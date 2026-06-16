@@ -11,7 +11,7 @@ import Projetos from "./pages/Projetos.tsx";
 import ProjetoDetalhes from "./pages/ProjetoDetalhes.tsx";
 import LayoutAutenticado from "./components/LayoutAutenticado.tsx";
 import RotaProtegida from "./routes/RotaProtegida.tsx";
-import RedirecionamentoInicial from "./routes/RedirecionamentoInicial.tsx";
+import Landing from "./pages/Landing.tsx";
 
 const router = createBrowserRouter([
   {
@@ -19,7 +19,7 @@ const router = createBrowserRouter([
     children: [
       {
         index: true,
-        element: <RedirecionamentoInicial />,
+        element: <Landing />,
       },
       {
         path: "login",
