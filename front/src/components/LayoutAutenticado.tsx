@@ -1,4 +1,4 @@
-import { BriefcaseBusiness, Headphones, Settings, Users } from "lucide-react";
+import { BarChart3, BriefcaseBusiness, Headphones, Settings, Users } from "lucide-react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useActiveUser } from "../stores/activeUser";
 import AvisoTimerAtivo from "./AvisoTimerAtivo";
@@ -51,6 +51,16 @@ const LayoutAutenticado = () => {
             >
               <BriefcaseBusiness className="h-4 w-4" />
               Projetos
+            </NavLink>
+
+            <NavLink
+              to="/relatorios"
+              className={({ isActive }) =>
+                `${linkBase} ${isActive ? linkAtivo : linkInativo}`
+              }
+            >
+              <BarChart3 className="h-4 w-4" />
+              Relatórios
             </NavLink>
           </nav>
 
