@@ -6,11 +6,14 @@ import {
   buscarProjetosPorCliente,
   buscarProjetosParaFiltro,
 } from "../services/relatorioService";
-import type { FiltroRelatorio, TipoFiltroRelatorio } from "../utils/relatorio";
+import type {
+  FiltroRelatorio as DadosFiltroRelatorio,
+  TipoFiltroRelatorio,
+} from "../utils/relatorio";
 import { gerarPeriodosMes } from "../utils/relatorio";
 
 interface FiltroRelatorioProps {
-  onGerar: (filtro: FiltroRelatorio) => void;
+  onGerar: (filtro: DadosFiltroRelatorio) => void;
   carregando?: boolean;
 }
 
@@ -69,7 +72,7 @@ const FiltroRelatorio = ({ onGerar, carregando = false }: FiltroRelatorioProps) 
   };
 
   const handleGerar = () => {
-    const filtro: FiltroRelatorio = {
+    const filtro: DadosFiltroRelatorio = {
       tipo,
       dataInicio,
       dataFim,

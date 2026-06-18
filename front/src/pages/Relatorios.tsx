@@ -1,6 +1,6 @@
 import { useState } from "react";
 import toast from "react-hot-toast";
-import FiltroRelatorio from "../components/FiltroRelatorio";
+import FiltroRelatorioForm from "../components/FiltroRelatorio";
 import CardResumoRelatorio from "../components/CardResumoRelatorio";
 import GraficoHorasProjeto from "../components/GraficoHorasProjeto";
 import TabelaRegistrosRelatorio from "../components/TabelaRegistrosRelatorio";
@@ -89,7 +89,7 @@ const Relatorios = () => {
 
         {/* Filtros */}
         <div id="filtros-relatorio">
-          <FiltroRelatorio onGerar={(f) => void handleGerar(f)} carregando={carregando} />
+          <FiltroRelatorioForm onGerar={(f) => void handleGerar(f)} carregando={carregando} />
         </div>
 
         {/* Resultado */}

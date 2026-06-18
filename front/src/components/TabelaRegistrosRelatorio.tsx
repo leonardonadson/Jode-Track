@@ -1,5 +1,5 @@
 import type { ResumoProjetoRelatorio } from "../services/relatorioService";
-import { formatarMoeda, formatarDataCurta, formatarHorasDecimais } from "../utils/formatar";
+import { formatarDataCurta, formatarHorasDecimais } from "../utils/formatar";
 
 interface TabelaRegistrosRelatorioProps {
   resumos: ResumoProjetoRelatorio[];
