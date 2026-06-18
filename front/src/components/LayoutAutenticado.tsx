@@ -1,4 +1,4 @@
-import { BarChart3, BriefcaseBusiness, Headphones, Settings, Users } from "lucide-react";
+import { BarChart3, BriefcaseBusiness, Headphones, LayoutDashboard, Settings, Users } from "lucide-react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useActiveUser } from "../stores/activeUser";
 import AvisoTimerAtivo from "./AvisoTimerAtivo";
@@ -35,6 +35,16 @@ const LayoutAutenticado = () => {
           <nav className="mt-5 flex gap-2 overflow-x-auto lg:flex-col lg:overflow-visible">
             <NavLink
               to="/dashboard"
+              className={({ isActive }) =>
+                `${linkBase} ${isActive ? linkAtivo : linkInativo}`
+              }
+            >
+              <LayoutDashboard className="h-4 w-4" />
+              Dashboard
+            </NavLink>
+
+            <NavLink
+              to="/clientes"
               className={({ isActive }) =>
                 `${linkBase} ${isActive ? linkAtivo : linkInativo}`
               }
