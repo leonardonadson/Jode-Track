@@ -7,3 +7,6 @@ GEMINI.md
 !.env.*.example
 .venv
 __pycache__
+*.db
+*.sqlite
+*.sqlite3
