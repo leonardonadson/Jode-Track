@@ -7,6 +7,7 @@ import "./index.css";
 import Login from "./pages/Login.tsx";
 import Cadastro from "./pages/Cadastro.tsx";
 import Dashboard from "./pages/Dashboard.tsx";
+import Clientes from "./pages/Clientes.tsx";
 import Projetos from "./pages/Projetos.tsx";
 import ProjetoDetalhes from "./pages/ProjetoDetalhes.tsx";
 import Relatorios from "./pages/Relatorios.tsx";
@@ -39,6 +40,10 @@ const router = createBrowserRouter([
               {
                 path: "dashboard",
                 element: <Dashboard />,
+              },
+              {
+                path: "clientes",
+                element: <Clientes />,
               },
               {
                 path: "projetos",
