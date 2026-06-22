@@ -63,18 +63,28 @@ interface ApiRegistroHora {
 type RespostaListaRegistros = ApiRegistroHora[] | { data: ApiRegistroHora[] };
 type RespostaTimerAtivo = ApiRegistroHora | null | { data: ApiRegistroHora | null };
 
+const normalizarDataApi = (valor?: string | null) => {
+  if (!valor) {
+    return "";
+  }
+
+  const data = valor.replace(" ", "T");
+  const possuiTimezone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(data);
+  return possuiTimezone ? data : `${data}Z`;
+};
+
 const normalizarRegistro = (registro: ApiRegistroHora): RegistroHora => ({
   id: registro.id,
   projeto_id: registro.projeto_id,
   categoria_id: "geral",
   categoria_nome: "Geral",
   descricao: registro.descricao ?? "",
-  inicio: registro.inicio,
-  fim: registro.fim ?? "",
+  inicio: normalizarDataApi(registro.inicio),
+  fim: normalizarDataApi(registro.fim),
   duracao_minutos: registro.duracao_minutos ?? 0,
   origem: "TIMER",
-  criado_em: registro.criado_em,
-  atualizado_em: registro.atualizado_em,
+  criado_em: normalizarDataApi(registro.criado_em),
+  atualizado_em: normalizarDataApi(registro.atualizado_em),
 });
 
 const normalizarPayloadRegistro = (dados: DadosRegistroManualHora) => ({
@@ -99,7 +109,7 @@ const normalizarTimer = (dados: RespostaTimerAtivo): TimerAtivo | null => {
   return {
     id: dados.id ?? "",
     projeto_id: dados.projeto_id,
-    inicio: dados.inicio,
+    inicio: normalizarDataApi(dados.inicio),
   };
 };
 
