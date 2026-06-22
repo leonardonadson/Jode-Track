@@ -18,17 +18,12 @@ class RelatorioService:
         tipo: TipoContrato,
         valor: float,
         minutos: int,
-        data_entrega_real: date | None,
-        data_inicio: date,
-        data_fim: date,
     ) -> float:
         if tipo == TipoContrato.por_hora:
             return valor * (minutos / 60.0)
 
         if tipo == TipoContrato.fixo:
-            if data_entrega_real and data_inicio <= data_entrega_real <= data_fim:
-                return valor
-            return 0.0
+            return valor
 
         return 0.0
 
@@ -57,18 +52,12 @@ class RelatorioService:
                     tipo=dado["tipo_contrato"],
                     valor=dado["valor"] or 0.0,
                     minutos=minutos,
-                    data_entrega_real=dado["data_entrega_real"],
-                    data_inicio=data_inicio,
-                    data_fim=data_fim,
                 )
 
-                if projeto_id is not None:
-                    registros_raw = await self._repository.get_registros_detalhados(
-                        usuario_id, dado["projeto_id"], data_inicio, data_fim
-                    )
-                    registros = [RelatorioItemRegistro(**r) for r in registros_raw]
-                else:
-                    registros = []
+                registros_raw = await self._repository.get_registros_detalhados(
+                    usuario_id, dado["projeto_id"], data_inicio, data_fim
+                )
+                registros = [RelatorioItemRegistro(**r) for r in registros_raw]
 
                 itens.append(
                     RelatorioItemProjeto(

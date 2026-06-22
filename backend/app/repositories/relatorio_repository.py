@@ -93,6 +93,7 @@ class RelatorioRepository:
         try:
             query = (
                 select(
+                    RegistroHoras.id,
                     RegistroHoras.inicio,
                     RegistroHoras.fim,
                     RegistroHoras.duracao_minutos,
@@ -107,6 +108,7 @@ class RelatorioRepository:
             result = await self._session.execute(query)
             return [
                 {
+                    "id": row.id,
                     "inicio": row.inicio,
                     "fim": row.fim,
                     "duracao_minutos": row.duracao_minutos,

@@ -4,6 +4,7 @@ from pydantic import BaseModel, Field
 
 
 class RelatorioItemRegistro(BaseModel):
+    id: int = Field(..., description="ID do registro de horas")
     inicio: datetime = Field(..., description="Data e hora de início do registro")
     fim: datetime = Field(..., description="Data e hora de fim do registro")
     duracao_minutos: int = Field(..., description="Total de minutos registrados em um Registro")

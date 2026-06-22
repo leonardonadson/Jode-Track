@@ -11,6 +11,12 @@ from app.schemas.timer import TimerManualRequest, TimerUpdateRequest
 from app.services.projeto_service import ProjetoServiceDep
 
 
+def garantir_datetime_utc(valor: datetime) -> datetime:
+    if valor.tzinfo is None:
+        return valor.replace(tzinfo=timezone.utc)
+    return valor.astimezone(timezone.utc)
+
+
 class RegistroHorasService:
     def __init__(
         self,
@@ -81,7 +87,8 @@ class RegistroHorasService:
             )
 
         fim = datetime.now(timezone.utc)
-        duracao_minutos = int((fim - registro.inicio).total_seconds() // 60)
+        inicio = garantir_datetime_utc(registro.inicio)
+        duracao_minutos = int((fim - inicio).total_seconds() // 60)
 
         try:
             registro = await self.repository.update(
