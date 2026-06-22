@@ -30,11 +30,10 @@ const FiltroRelatorio = ({ onGerar, carregando = false }: FiltroRelatorioProps) 
   const [modoPeriodo, setModoPeriodo] = useState<ModoPeriodo>("mes_atual");
   const [dataInicio, setDataInicio] = useState(periodos[0].dataInicio);
   const [dataFim, setDataFim] = useState(periodos[0].dataFim);
-  const [carregandoDados, setCarregandoDados] = useState(false);
+  const [carregandoDados, setCarregandoDados] = useState(true);
 
   useEffect(() => {
     let ativo = true;
-    setCarregandoDados(true);
     void buscarClientesParaFiltro()
       .then((lista) => { if (ativo) setClientes(lista); })
       .finally(() => { if (ativo) setCarregandoDados(false); });
@@ -42,23 +41,44 @@ const FiltroRelatorio = ({ onGerar, carregando = false }: FiltroRelatorioProps) 
   }, []);
 
   useEffect(() => {
+    let ativo = true;
     if (tipo === "projeto") {
-      setCarregandoDados(true);
       void buscarProjetosParaFiltro()
-        .then((lista) => setProjetos(lista))
-        .finally(() => setCarregandoDados(false));
+        .then((lista) => { if (ativo) setProjetos(lista); })
+        .finally(() => { if (ativo) setCarregandoDados(false); });
     }
+    return () => { ativo = false; };
   }, [tipo]);
 
   useEffect(() => {
+    let ativo = true;
     if (tipo === "cliente" && clienteId) {
-      setCarregandoDados(true);
-      setProjetoId("");
       void buscarProjetosPorCliente(clienteId)
-        .then((lista) => setProjetos(lista))
-        .finally(() => setCarregandoDados(false));
+        .then((lista) => { if (ativo) setProjetos(lista); })
+        .finally(() => { if (ativo) setCarregandoDados(false); });
     }
+    return () => { ativo = false; };
   }, [clienteId, tipo]);
+
+  const handleTipoCliente = () => {
+    setTipo("cliente");
+    setProjetoId("");
+    setProjetos([]);
+    setCarregandoDados(false);
+  };
+
+  const handleTipoProjeto = () => {
+    setTipo("projeto");
+    setClienteId("");
+    setCarregandoDados(true);
+  };
+
+  const handleClienteChange = (valor: string) => {
+    setClienteId(valor);
+    setProjetoId("");
+    setProjetos([]);
+    setCarregandoDados(!!valor);
+  };
 
   const handleModoPeriodo = (modo: ModoPeriodo) => {
     setModoPeriodo(modo);
@@ -112,7 +132,7 @@ const FiltroRelatorio = ({ onGerar, carregando = false }: FiltroRelatorioProps) 
             type="button"
             id="filtro-tipo-cliente"
             className={`${tabBase} ${tipo === "cliente" ? tabAtivo : tabInativo}`}
-            onClick={() => { setTipo("cliente"); setProjetoId(""); }}
+            onClick={handleTipoCliente}
           >
             Por Cliente
           </button>
@@ -120,7 +140,7 @@ const FiltroRelatorio = ({ onGerar, carregando = false }: FiltroRelatorioProps) 
             type="button"
             id="filtro-tipo-projeto"
             className={`${tabBase} ${tipo === "projeto" ? tabAtivo : tabInativo}`}
-            onClick={() => { setTipo("projeto"); setClienteId(""); }}
+            onClick={handleTipoProjeto}
           >
             Por Projeto
           </button>
@@ -137,7 +157,7 @@ const FiltroRelatorio = ({ onGerar, carregando = false }: FiltroRelatorioProps) 
             <select
               id="filtro-cliente"
               value={clienteId}
-              onChange={(e) => setClienteId(e.target.value)}
+              onChange={(e) => handleClienteChange(e.target.value)}
               disabled={carregandoDados}
               className="w-full rounded-md border border-border-dark bg-slate-900/80 px-3 py-2.5 text-sm text-gray-100 outline-none transition focus:border-primary/50 focus:ring-1 focus:ring-primary/30 disabled:opacity-50"
             >

@@ -1,16 +1,14 @@
+import { baseApi } from "../utils/api";
 import { listarClientes } from "./clienteService";
 import { listarProjetos } from "./projetoService";
-import { listarRegistrosPorProjeto } from "./horasService";
 import {
-  filtrarRegistrosPorPeriodo,
-  calcularValorProjeto,
-  consolidarResultado,
   type FiltroRelatorio,
   type ResumoProjetoRelatorio,
   type ResultadoRelatorio,
 } from "../utils/relatorio";
 import type { Projeto } from "./projetoService";
 import type { Cliente } from "./clienteService";
+import type { RegistroHora } from "./horasService";
 
 export type { ResultadoRelatorio, FiltroRelatorio, ResumoProjetoRelatorio };
 
@@ -33,54 +31,96 @@ export const buscarProjetosPorCliente = async (
 
 // ─── Geração do relatório ─────────────────────────────────────────────────────
 
-const gerarResumoParaProjeto = async (
-  projeto: Projeto,
-  dataInicio: string,
-  dataFim: string,
-): Promise<ResumoProjetoRelatorio> => {
-  const projetoId = projeto.id;
-  if (projetoId === undefined || projetoId === null) {
-    return {
-      projeto,
-      totalMinutos: 0,
-      totalValor: 0,
-      quantidadeRegistros: 0,
-      registros: [],
-    };
-  }
+interface RelatorioApiRegistro {
+  id: number | string;
+  inicio: string;
+  fim: string;
+  duracao_minutos: number;
+  descricao: string;
+}
 
-  const todos = await listarRegistrosPorProjeto(projetoId);
-  const filtrados = filtrarRegistrosPorPeriodo(todos, dataInicio, dataFim);
-  const totalMinutos = filtrados.reduce((acc, r) => acc + (r.duracao_minutos ?? 0), 0);
-  const totalValor = calcularValorProjeto(projeto, totalMinutos);
+interface RelatorioApiProjeto {
+  projeto_id: number | string;
+  projeto_nome: string;
+  cliente_id: number | string;
+  cliente_nome: string;
+  total_minutos: number;
+  valor_estimado: number;
+  registros: RelatorioApiRegistro[];
+}
+
+interface RelatorioApiResponse {
+  data_inicio: string;
+  data_fim: string;
+  total_geral_minutos: number;
+  total_geral_valor_estimado: number;
+  total_registros: number;
+  total_projetos: number;
+  projetos: RelatorioApiProjeto[];
+}
+
+const normalizarProjetoRelatorio = (
+  item: RelatorioApiProjeto,
+): ResumoProjetoRelatorio => {
+  const projeto: Projeto = {
+    id: item.projeto_id,
+    cliente_id: item.cliente_id,
+    nome: item.projeto_nome,
+    descricao: "",
+    status: "EM_ANDAMENTO",
+    tipo_contrato: "HORA",
+    valor: 0,
+  };
+
+  const registros: RegistroHora[] = item.registros.map((registro) => ({
+    id: registro.id,
+    projeto_id: item.projeto_id,
+    descricao: registro.descricao ?? "",
+    inicio: registro.inicio,
+    fim: registro.fim,
+    duracao_minutos: registro.duracao_minutos ?? 0,
+    origem: "TIMER",
+  }));
 
   return {
     projeto,
-    totalMinutos,
-    totalValor,
-    quantidadeRegistros: filtrados.length,
-    registros: filtrados,
+    totalMinutos: item.total_minutos,
+    totalValor: item.valor_estimado,
+    quantidadeRegistros: item.registros.length,
+    registros,
+  };
+};
+
+const normalizarRelatorio = (dados: RelatorioApiResponse): ResultadoRelatorio => {
+  const resumosPorProjeto = dados.projetos.map(normalizarProjetoRelatorio);
+
+  return {
+    totalMinutos: dados.total_geral_minutos,
+    totalValor: dados.total_geral_valor_estimado,
+    quantidadeRegistros: dados.total_registros,
+    quantidadeProjetos: dados.total_projetos,
+    resumosPorProjeto,
+    dataInicio: dados.data_inicio,
+    dataFim: dados.data_fim,
   };
 };
 
 export const gerarRelatorio = async (
   filtro: FiltroRelatorio,
 ): Promise<ResultadoRelatorio> => {
-  let projetos: Projeto[] = [];
+  const params: Record<string, string | number> = {
+    dataInicio: filtro.dataInicio,
+    dataFim: filtro.dataFim,
+  };
 
   if (filtro.tipo === "cliente" && filtro.clienteId !== undefined) {
-    projetos = await buscarProjetosPorCliente(filtro.clienteId);
-  } else if (filtro.tipo === "projeto" && filtro.projetoId !== undefined) {
-    const todos = await listarProjetos();
-    const encontrado = todos.find((p) => String(p.id) === String(filtro.projetoId));
-    if (encontrado) {
-      projetos = [encontrado];
-    }
+    params.clienteId = filtro.clienteId;
   }
 
-  const resumos = await Promise.all(
-    projetos.map((p) => gerarResumoParaProjeto(p, filtro.dataInicio, filtro.dataFim)),
-  );
+  if (filtro.tipo === "projeto" && filtro.projetoId !== undefined) {
+    params.projetoId = filtro.projetoId;
+  }
 
-  return consolidarResultado(resumos, filtro.dataInicio, filtro.dataFim);
+  const response = await baseApi.get<RelatorioApiResponse>("/relatorio", { params });
+  return normalizarRelatorio(response.data);
 };
