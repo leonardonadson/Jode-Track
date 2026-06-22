@@ -7,11 +7,13 @@ import "./index.css";
 import Login from "./pages/Login.tsx";
 import Cadastro from "./pages/Cadastro.tsx";
 import Dashboard from "./pages/Dashboard.tsx";
+import Clientes from "./pages/Clientes.tsx";
 import Projetos from "./pages/Projetos.tsx";
 import ProjetoDetalhes from "./pages/ProjetoDetalhes.tsx";
+import Relatorios from "./pages/Relatorios.tsx";
 import LayoutAutenticado from "./components/LayoutAutenticado.tsx";
 import RotaProtegida from "./routes/RotaProtegida.tsx";
-import RedirecionamentoInicial from "./routes/RedirecionamentoInicial.tsx";
+import Landing from "./pages/Landing.tsx";
 
 const router = createBrowserRouter([
   {
@@ -19,7 +21,7 @@ const router = createBrowserRouter([
     children: [
       {
         index: true,
-        element: <RedirecionamentoInicial />,
+        element: <Landing />,
       },
       {
         path: "login",
@@ -40,12 +42,20 @@ const router = createBrowserRouter([
                 element: <Dashboard />,
               },
               {
+                path: "clientes",
+                element: <Clientes />,
+              },
+              {
                 path: "projetos",
                 element: <Projetos />,
               },
               {
                 path: "projetos/:id",
                 element: <ProjetoDetalhes />,
+              },
+              {
+                path: "relatorios",
+                element: <Relatorios />,
               },
             ],
           },
