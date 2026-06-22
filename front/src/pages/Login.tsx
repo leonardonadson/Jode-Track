@@ -1,6 +1,14 @@
 import FormularioLogin from "../components/FormularioLogin"
+import { useActiveUser } from "../stores/activeUser"
+import { Navigate } from "react-router-dom"
 
 const Login = () => {
+  const token = useActiveUser((state) => state.token)
+
+  if (token) {
+    return <Navigate to="/dashboard" replace />
+  }
+
   return (
     <div className="min-h-screen flex items-center justify-center bg-bg-dark text-gray-100 p-4 md:p-6 relative overflow-hidden box-border">
       {/* Background glowing orbs */}
