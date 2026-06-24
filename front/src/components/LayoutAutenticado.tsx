@@ -1,4 +1,4 @@
-import { BarChart3, BriefcaseBusiness, Headphones, LayoutDashboard, Settings, Users } from "lucide-react";
+import { BarChart3, BriefcaseBusiness, Headphones, KanbanSquare, LayoutDashboard, Settings, Users } from "lucide-react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useActiveUser } from "../stores/activeUser";
 import AvisoTimerAtivo from "./AvisoTimerAtivo";
@@ -71,6 +71,16 @@ const LayoutAutenticado = () => {
             >
               <BarChart3 className="h-4 w-4" />
               Relatórios
+            </NavLink>
+
+            <NavLink
+              to="/kanban"
+              className={({ isActive }) =>
+                `${linkBase} ${isActive ? linkAtivo : linkInativo}`
+              }
+            >
+              <KanbanSquare className="h-4 w-4" />
+              Atividades
             </NavLink>
           </nav>
 
