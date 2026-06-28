@@ -76,10 +76,15 @@ const LayoutAutenticado = () => {
 
           <div className="mt-auto hidden pt-10 lg:block">
             <div className="grid gap-2">
-              <span className={`${linkBase} text-gray-400`}>
+              <NavLink
+                to="/configuracoes"
+                className={({ isActive }) =>
+                  `${linkBase} ${isActive ? linkAtivo : linkInativo}`
+                }
+              >
                 <Settings className="h-4 w-4" />
                 Configurações
-              </span>
+              </NavLink>
               <span className={`${linkBase} text-gray-400`}>
                 <Headphones className="h-4 w-4" />
                 Suporte
