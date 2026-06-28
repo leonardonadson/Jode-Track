@@ -1,8 +1,8 @@
-import { CalendarDays, ChevronDown, X } from "lucide-react";
+import { CalendarDays, ChevronDown, Clock3, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { listarProjetos, type Projeto } from "../services/projetoService";
-import { type Atividade, type DadosCadastroAtividade, type StatusAtividade } from "../services/atividadeService";
+import { type Atividade, type DadosCadastroAtividade, type DadosAtualizacaoAtividade, type StatusAtividade } from "../services/atividadeService";
 import { useAtividadeStore } from "../stores/atividadeStore";
 
 interface FormularioAtividadeProps {
@@ -23,6 +23,13 @@ const FormularioAtividade = ({
   const [projetos, setProjetos] = useState<Projeto[]>([]);
   const [carregandoProjetos, setCarregandoProjetos] = useState(true);
   const [salvando, setSalvando] = useState(false);
+  const [horasConcluidas, setHorasConcluidas] = useState(() => {
+    const minutos = atividadeEdicao?.horas_registradas_minutos ?? 0;
+    if (minutos <= 0) return "";
+    const horas = minutos / 60;
+    return Number.isInteger(horas) ? String(horas) : String(Number(horas.toFixed(2)));
+  });
+  const [erroHoras, setErroHoras] = useState<string | null>(null);
 
   const [formulario, setFormulario] = useState<DadosCadastroAtividade>({
     nome: atividadeEdicao?.nome || "",
@@ -56,6 +63,20 @@ const FormularioAtividade = ({
     if (!formulario.descricao.trim()) {
       novosErros.descricao = "A descrição é obrigatória.";
     }
+    if (atividadeEdicao?.status === "FEITO" && horasConcluidas.trim()) {
+      const horas = Number(horasConcluidas);
+      if (!Number.isFinite(horas) || horas < 0) {
+        setErroHoras("Informe uma quantidade de horas válida.");
+        setErros(novosErros);
+        return false;
+      }
+      if (horas > 0 && !formulario.projeto_id) {
+        setErroHoras("Vincule a atividade a um projeto para registrar horas.");
+        setErros(novosErros);
+        return false;
+      }
+    }
+    setErroHoras(null);
     setErros(novosErros);
     return Object.keys(novosErros).length === 0;
   };
@@ -66,17 +87,22 @@ const FormularioAtividade = ({
 
     try {
       setSalvando(true);
-      const dadosPayload = {
+      const dadosBase = {
         ...formulario,
         projeto_id: formulario.projeto_id || undefined,
         data_entrega: formulario.data_entrega || undefined,
       };
 
       if (atividadeEdicao) {
+        const dadosPayload: DadosAtualizacaoAtividade = { ...dadosBase };
+        if (atividadeEdicao.status === "FEITO") {
+          const horas = horasConcluidas.trim() ? Number(horasConcluidas) : 0;
+          dadosPayload.horas_registradas_minutos = Math.round(horas * 60);
+        }
         await editarAtividade(atividadeEdicao.id, dadosPayload);
         toast.success("Atividade atualizada com sucesso!");
       } else {
-        await adicionarAtividade(dadosPayload);
+        await adicionarAtividade(dadosBase);
         toast.success("Atividade criada com sucesso!");
       }
       onSucesso();
@@ -91,6 +117,7 @@ const FormularioAtividade = ({
   const inputClasse =
     "w-full rounded-md border border-slate-700 bg-[#172033] px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 outline-none transition hover:border-purple-300/40 focus:border-purple-300/60 focus:ring-2 focus:ring-purple-400/15";
   const inputErroClasse = "border-rose-500/60 focus:border-rose-400 focus:ring-rose-400/15";
+  const exibirHorasConcluidas = atividadeEdicao?.status === "FEITO";
 
   return (
     <div
@@ -226,13 +253,44 @@ const FormularioAtividade = ({
                   <input
                     id="atividade-data-entrega"
                     type="date"
-                    value={formulario.data_entrega}
+                    value={formulario.data_entrega ?? ""}
                     onChange={(e) => atualizar("data_entrega", e.target.value)}
                     className={`${inputClasse} pl-10`}
                   />
                 </div>
               </div>
             </div>
+
+            {exibirHorasConcluidas && (
+              <div>
+                <label htmlFor="atividade-horas-concluidas" className={labelClasse}>
+                  Horas concluídas
+                </label>
+                <div className="relative">
+                  <Clock3 className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-300" />
+                  <input
+                    id="atividade-horas-concluidas"
+                    type="number"
+                    min="0"
+                    step="0.25"
+                    value={horasConcluidas}
+                    onChange={(e) => {
+                      setHorasConcluidas(e.target.value);
+                      if (erroHoras) setErroHoras(null);
+                    }}
+                    placeholder="Ex: 2.5"
+                    className={`${inputClasse} pl-10 ${erroHoras ? inputErroClasse : ""}`}
+                  />
+                </div>
+                {erroHoras ? (
+                  <p className="mt-1.5 text-xs text-rose-400">{erroHoras}</p>
+                ) : (
+                  <p className="mt-1.5 text-xs text-slate-500">
+                    Este valor atualiza o registro de horas vinculado no projeto.
+                  </p>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Footer */}

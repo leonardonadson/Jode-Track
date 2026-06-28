@@ -14,13 +14,11 @@ const ModalFinalizarAtividade = ({
   salvando,
 }: ModalFinalizarAtividadeProps) => {
   const [horas, setHoras] = useState("");
-  const [descricao, setDescricao] = useState("");
 
   const handleConfirmarComHoras = () => {
     const min = horas.trim() ? parseInt(horas, 10) * 60 : null;
     onConfirmar({
       horas_trabalhadas_minutos: min,
-      descricao_horas: descricao.trim() || null,
     });
   };
 
@@ -62,7 +60,7 @@ const ModalFinalizarAtividade = ({
           </button>
         </div>
 
-        <div className="grid gap-5 px-6 py-6">
+        <div className="grid gap-3 px-6 py-6">
           <div>
             <label htmlFor="finalizar-horas" className={labelClasse}>
               Horas Trabalhadas (opcional)
@@ -78,20 +76,9 @@ const ModalFinalizarAtividade = ({
               className={inputClasse}
             />
           </div>
-
-          <div>
-            <label htmlFor="finalizar-descricao" className={labelClasse}>
-              Descrição do Trabalho (opcional)
-            </label>
-            <textarea
-              id="finalizar-descricao"
-              rows={3}
-              value={descricao}
-              onChange={(e) => setDescricao(e.target.value)}
-              placeholder="Descreva o que foi feito..."
-              className={`${inputClasse} resize-none`}
-            />
-          </div>
+          <p className="text-xs leading-relaxed text-slate-500">
+            O registro no projeto será salvo com o nome da atividade.
+          </p>
         </div>
 
         <div className="flex flex-col-reverse gap-3 border-t border-slate-700 px-6 py-5 sm:flex-row sm:justify-end">
@@ -106,7 +93,7 @@ const ModalFinalizarAtividade = ({
           <button
             type="button"
             onClick={handleConfirmarComHoras}
-            disabled={salvando || (!horas.trim() && !descricao.trim())}
+            disabled={salvando || !horas.trim()}
             className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-emerald-500 px-6 text-sm font-semibold text-white shadow-lg shadow-emerald-500/25 transition hover:bg-emerald-400 disabled:opacity-60 disabled:bg-emerald-600"
           >
             {salvando ? "Salvando..." : "Finalizar e Registrar Horas"}

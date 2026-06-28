@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   CircleDashed,
   CirclePlay,
+  Clock3,
   Plus,
   Trash2,
 } from "lucide-react";
@@ -19,6 +20,7 @@ import ModalFinalizarAtividade from "../components/ModalFinalizarAtividade";
 import { listarProjetos, type Projeto } from "../services/projetoService";
 import { type Atividade, type StatusAtividade, type DadosFinalizacaoAtividade } from "../services/atividadeService";
 import { useAtividadeStore } from "../stores/atividadeStore";
+import { formatarDuracaoMinutos } from "../utils/formatar";
 
 type ColunasKanban = Record<StatusAtividade, Atividade[]>;
 
@@ -100,9 +102,10 @@ const CardAtividade = ({
     atividade.data_entrega &&
     atividade.status !== "FEITO" &&
     dataEstaVencida(atividade.data_entrega);
+  const minutosRegistrados = atividade.horas_registradas_minutos ?? 0;
 
   return (
-    <Draggable draggableId={atividade.id} index={index}>
+    <Draggable draggableId={String(atividade.id)} index={index}>
       {(provided, snapshot) => (
         <article
           ref={provided.innerRef}
@@ -170,6 +173,13 @@ const CardAtividade = ({
                     <CalendarDays className="h-3 w-3" />
                     {formatarData(atividade.data_entrega)}
                     {vencida && " · Vencida"}
+                  </span>
+                )}
+
+                {atividade.status === "FEITO" && minutosRegistrados > 0 && (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-xs font-semibold text-emerald-300">
+                    <Clock3 className="h-3 w-3" />
+                    {formatarDuracaoMinutos(minutosRegistrados)}
                   </span>
                 )}
               </div>
@@ -250,8 +260,16 @@ const Kanban = () => {
     const novoStatus = destination.droppableId as StatusAtividade;
     const idNum = Number(draggableId);
 
-    // Se estiver movendo para FEITO, abre o modal de finalizar em vez de mover direto
+    // Se estiver movendo para FEITO, registra horas apenas quando a atividade tem projeto.
     if (novoStatus === "FEITO") {
+      const atividade = atividades.find((item) => item.id === idNum);
+      if (!atividade?.projeto_id) {
+        void concluirAtividade(idNum, {})
+          .then(() => toast.success("Atividade finalizada sem registro de horas."))
+          .catch(() => toast.error("Erro ao finalizar a atividade."));
+        return;
+      }
+
       setAtividadeParaFinalizar({ id: idNum, origem: source.droppableId as StatusAtividade });
       return;
     }
