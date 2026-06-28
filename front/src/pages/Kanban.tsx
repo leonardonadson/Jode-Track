@@ -1,0 +1,417 @@
+import {
+  DragDropContext,
+  Droppable,
+  Draggable,
+  type DropResult,
+} from "@hello-pangea/dnd";
+import {
+  CalendarDays,
+  CheckCircle2,
+  CircleDashed,
+  CirclePlay,
+  Plus,
+  Trash2,
+} from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import toast from "react-hot-toast";
+import FormularioAtividade from "../components/FormularioAtividade";
+import { listarProjetos, type Projeto } from "../services/projetoService";
+import { type Atividade, type StatusAtividade } from "../services/atividadeService";
+import { useAtividadeStore } from "../stores/atividadeStore";
+
+type ColunasKanban = Record<StatusAtividade, Atividade[]>;
+
+interface ConfigColuna {
+  titulo: string;
+  Icone: typeof CircleDashed;
+  cor: string;
+  corFundo: string;
+  corBorda: string;
+  corContador: string;
+}
+
+const CONFIG_COLUNAS: Record<StatusAtividade, ConfigColuna> = {
+  A_FAZER: {
+    titulo: "A Fazer",
+    Icone: CircleDashed,
+    cor: "text-slate-300",
+    corFundo: "bg-slate-800/60",
+    corBorda: "border-slate-600/60",
+    corContador: "bg-slate-700 text-slate-300",
+  },
+  FAZENDO: {
+    titulo: "Fazendo",
+    Icone: CirclePlay,
+    cor: "text-blue-300",
+    corFundo: "bg-blue-950/40",
+    corBorda: "border-blue-700/40",
+    corContador: "bg-blue-900/60 text-blue-300",
+  },
+  FEITO: {
+    titulo: "Feito",
+    Icone: CheckCircle2,
+    cor: "text-emerald-300",
+    corFundo: "bg-emerald-950/40",
+    corBorda: "border-emerald-700/40",
+    corContador: "bg-emerald-900/60 text-emerald-300",
+  },
+};
+
+const ORDEM_COLUNAS: StatusAtividade[] = ["A_FAZER", "FAZENDO", "FEITO"];
+
+const formatarData = (dataIso: string) => {
+  const [ano, mes, dia] = dataIso.split("-");
+  return `${dia}/${mes}/${ano}`;
+};
+
+const dataEstaVencida = (dataIso: string) => {
+  const hoje = new Date();
+  hoje.setHours(0, 0, 0, 0);
+  const data = new Date(`${dataIso}T00:00:00`);
+  return data < hoje;
+};
+
+const CardAtividade = ({
+  atividade,
+  index,
+  nomeProjeto,
+  onRemover,
+}: {
+  atividade: Atividade;
+  index: number;
+  nomeProjeto: string;
+  onRemover: (id: string) => void;
+}) => {
+  const [confirmando, setConfirmando] = useState(false);
+
+  const handleRemover = () => {
+    if (!confirmando) {
+      setConfirmando(true);
+      setTimeout(() => setConfirmando(false), 2500);
+      return;
+    }
+    onRemover(atividade.id);
+  };
+
+  const vencida =
+    atividade.data_entrega &&
+    atividade.status !== "FEITO" &&
+    dataEstaVencida(atividade.data_entrega);
+
+  return (
+    <Draggable draggableId={atividade.id} index={index}>
+      {(provided, snapshot) => (
+        <article
+          ref={provided.innerRef}
+          {...provided.draggableProps}
+          {...provided.dragHandleProps}
+          className={`group cursor-grab rounded-lg border bg-[#1e293b] p-4 shadow-md transition-shadow active:cursor-grabbing ${
+            snapshot.isDragging
+              ? "border-purple-500/60 shadow-xl shadow-purple-900/30 rotate-1 scale-[1.02]"
+              : "border-slate-700/60 hover:border-slate-600/80 hover:shadow-lg"
+          }`}
+        >
+          <div className="flex items-start gap-2">
+            <div className="min-w-0 flex-1">
+              <div className="flex items-start justify-between gap-2">
+                <h3 className="text-sm font-semibold leading-snug text-white">
+                  {atividade.nome}
+                </h3>
+                <button
+                  type="button"
+                  onClick={handleRemover}
+                  aria-label={
+                    confirmando
+                      ? `Confirmar exclusão de ${atividade.nome}`
+                      : `Remover ${atividade.nome}`
+                  }
+                  title={confirmando ? "Clique novamente para confirmar" : "Remover"}
+                  className={`shrink-0 flex h-7 w-7 items-center justify-center rounded-md transition ${
+                    confirmando
+                      ? "bg-rose-500/20 text-rose-300"
+                      : "text-slate-600 opacity-0 group-hover:opacity-100 hover:bg-rose-500/10 hover:text-rose-300"
+                  }`}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
+
+              {atividade.descricao && (
+                <p className="mt-1.5 text-xs leading-relaxed text-slate-400 line-clamp-2">
+                  {atividade.descricao}
+                </p>
+              )}
+
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                {/* Badge projeto */}
+                {atividade.projeto_id && (
+                  <span className="inline-flex items-center rounded-full border border-purple-500/25 bg-purple-500/10 px-2.5 py-0.5 text-xs font-medium text-purple-300">
+                    {nomeProjeto}
+                  </span>
+                )}
+
+                {/* Data de entrega */}
+                {atividade.data_entrega && (
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                      vencida
+                        ? "border border-rose-500/30 bg-rose-500/10 text-rose-300"
+                        : "border border-slate-600/50 bg-slate-700/40 text-slate-400"
+                    }`}
+                  >
+                    <CalendarDays className="h-3 w-3" />
+                    {formatarData(atividade.data_entrega)}
+                    {vencida && " · Vencida"}
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+        </article>
+      )}
+    </Draggable>
+  );
+};
+
+const Kanban = () => {
+  const { atividades, carregando, carregarAtividades, moverAtividade, removerAtividade } =
+    useAtividadeStore();
+
+  const [projetos, setProjetos] = useState<Projeto[]>([]);
+  const [modalAberto, setModalAberto] = useState(false);
+  const [statusParaNovo, setStatusParaNovo] = useState<StatusAtividade>("A_FAZER");
+
+  const carregarDados = useCallback(async () => {
+    await Promise.all([
+      carregarAtividades(),
+      listarProjetos().then(setProjetos).catch(() => {}),
+    ]);
+  }, [carregarAtividades]);
+
+  useEffect(() => {
+    queueMicrotask(() => {
+      void carregarDados();
+    });
+  }, [carregarDados]);
+
+  const colunas: ColunasKanban = {
+    A_FAZER: atividades.filter((a) => a.status === "A_FAZER"),
+    FAZENDO: atividades.filter((a) => a.status === "FAZENDO"),
+    FEITO: atividades.filter((a) => a.status === "FEITO"),
+  };
+
+  const obterNomeProjeto = (projetoId: string | number) => {
+    const projeto = projetos.find((p) => String(p.id) === String(projetoId));
+    return projeto?.nome ?? `Projeto #${projetoId}`;
+  };
+
+  const abrirModal = (status: StatusAtividade = "A_FAZER") => {
+    setStatusParaNovo(status);
+    setModalAberto(true);
+  };
+
+  const fecharModal = () => setModalAberto(false);
+
+  const handleDragEnd = (result: DropResult) => {
+    const { source, destination, draggableId } = result;
+
+    if (!destination) return;
+    if (
+      source.droppableId === destination.droppableId &&
+      source.index === destination.index
+    ) {
+      return;
+    }
+
+    const novoStatus = destination.droppableId as StatusAtividade;
+    void moverAtividade(draggableId, novoStatus).catch(() => {
+      toast.error("Erro ao mover a atividade.");
+    });
+  };
+
+  const handleRemover = async (id: string) => {
+    try {
+      await removerAtividade(id);
+      toast.success("Atividade removida.");
+    } catch {
+      toast.error("Erro ao remover a atividade.");
+    }
+  };
+
+  const totalAtividades = atividades.length;
+  const totalFeitas = colunas.FEITO.length;
+  const percentualConcluido =
+    totalAtividades > 0 ? Math.round((totalFeitas / totalAtividades) * 100) : 0;
+
+  return (
+    <section className="flex flex-col gap-8">
+      {/* Header */}
+      <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight text-white">Atividades</h1>
+          <p className="mt-2 text-base text-slate-400">
+            Gerencie suas tarefas com o quadro Kanban.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          id="btn-nova-atividade"
+          onClick={() => abrirModal("A_FAZER")}
+          className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-purple-500 px-5 text-sm font-semibold text-white shadow-lg shadow-purple-500/25 transition hover:bg-purple-400"
+        >
+          <Plus className="h-4 w-4" />
+          Nova Atividade
+        </button>
+      </div>
+
+      {/* Métricas */}
+      <div className="grid gap-4 sm:grid-cols-3">
+        <div className="rounded-lg border border-slate-700 bg-[#202b3f] p-5 shadow-xl shadow-black/15">
+          <p className="text-xs font-bold uppercase tracking-[0.18em] text-slate-400">
+            Total de atividades
+          </p>
+          <p className="mt-3 text-3xl font-bold text-white">{totalAtividades}</p>
+        </div>
+        <div className="rounded-lg border border-slate-700 bg-[#202b3f] p-5 shadow-xl shadow-black/15">
+          <p className="text-xs font-bold uppercase tracking-[0.18em] text-slate-400">
+            Concluídas
+          </p>
+          <p className="mt-3 text-3xl font-bold text-emerald-400">{totalFeitas}</p>
+        </div>
+        <div className="rounded-lg border border-slate-700 bg-[#202b3f] p-5 shadow-xl shadow-black/15">
+          <p className="text-xs font-bold uppercase tracking-[0.18em] text-slate-400">
+            Progresso geral
+          </p>
+          <p className="mt-3 text-3xl font-bold text-white">{percentualConcluido}%</p>
+          <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-slate-700">
+            <div
+              className="h-full rounded-full bg-purple-500 transition-all duration-500"
+              style={{ width: `${percentualConcluido}%` }}
+              role="progressbar"
+              aria-valuenow={percentualConcluido}
+              aria-valuemin={0}
+              aria-valuemax={100}
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Quadro Kanban */}
+      {carregando ? (
+        <div className="grid gap-5 lg:grid-cols-3">
+          {ORDEM_COLUNAS.map((status) => (
+            <div
+              key={status}
+              className="rounded-xl border border-slate-700/60 bg-slate-800/40 p-4"
+            >
+              <div className="mb-4 h-6 w-24 animate-pulse rounded-md bg-slate-700/80" />
+              <div className="grid gap-3">
+                {Array.from({ length: 2 }).map((_, i) => (
+                  <div key={i} className="h-24 animate-pulse rounded-lg bg-slate-700/60" />
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <DragDropContext onDragEnd={handleDragEnd}>
+          <div className="grid gap-5 lg:grid-cols-3">
+            {ORDEM_COLUNAS.map((statusColuna) => {
+              const config = CONFIG_COLUNAS[statusColuna];
+              const Icone = config.Icone;
+              const cards = colunas[statusColuna];
+
+              return (
+                <div
+                  key={statusColuna}
+                  className={`flex flex-col rounded-xl border ${config.corBorda} ${config.corFundo} min-h-[480px]`}
+                >
+                  {/* Cabeçalho da coluna */}
+                  <div className="flex items-center justify-between px-4 py-3.5">
+                    <div className="flex items-center gap-2">
+                      <Icone className={`h-4 w-4 ${config.cor}`} />
+                      <h2 className={`text-sm font-bold ${config.cor}`}>
+                        {config.titulo}
+                      </h2>
+                      <span
+                        className={`flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-xs font-bold ${config.corContador}`}
+                      >
+                        {cards.length}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      id={`btn-adicionar-${statusColuna.toLowerCase()}`}
+                      onClick={() => abrirModal(statusColuna)}
+                      aria-label={`Adicionar atividade em ${config.titulo}`}
+                      title={`Adicionar em ${config.titulo}`}
+                      className="flex h-7 w-7 items-center justify-center rounded-md text-slate-500 transition hover:bg-white/5 hover:text-slate-300"
+                    >
+                      <Plus className="h-4 w-4" />
+                    </button>
+                  </div>
+
+                  {/* Droppable area */}
+                  <Droppable droppableId={statusColuna}>
+                    {(provided, snapshot) => (
+                      <div
+                        ref={provided.innerRef}
+                        {...provided.droppableProps}
+                        className={`flex flex-1 flex-col gap-3 p-3 pt-0 transition-colors duration-150 ${
+                          snapshot.isDraggingOver
+                            ? "rounded-b-xl bg-purple-500/5"
+                            : ""
+                        }`}
+                      >
+                        {cards.length === 0 && !snapshot.isDraggingOver && (
+                          <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-slate-700/50 py-10 text-center">
+                            <p className="text-sm font-medium text-slate-600">
+                              Nenhuma atividade
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => abrirModal(statusColuna)}
+                              className="mt-1 text-xs font-semibold text-purple-400 transition hover:text-purple-300"
+                            >
+                              + Adicionar atividade
+                            </button>
+                          </div>
+                        )}
+
+                        {cards.map((atividade, index) => (
+                          <CardAtividade
+                            key={atividade.id}
+                            atividade={atividade}
+                            index={index}
+                            nomeProjeto={obterNomeProjeto(atividade.projeto_id)}
+                            onRemover={(id) => void handleRemover(id)}
+                          />
+                        ))}
+
+                        {provided.placeholder}
+                      </div>
+                    )}
+                  </Droppable>
+                </div>
+              );
+            })}
+          </div>
+        </DragDropContext>
+      )}
+
+      {/* Modal formulário */}
+      {modalAberto && (
+        <FormularioAtividade
+          statusInicial={statusParaNovo}
+          onFechar={fecharModal}
+          onSucesso={() => {
+            fecharModal();
+          }}
+        />
+      )}
+    </section>
+  );
+};
+
+export default Kanban;
