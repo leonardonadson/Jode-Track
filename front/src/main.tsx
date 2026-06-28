@@ -11,6 +11,7 @@ import Clientes from "./pages/Clientes.tsx";
 import Projetos from "./pages/Projetos.tsx";
 import ProjetoDetalhes from "./pages/ProjetoDetalhes.tsx";
 import Relatorios from "./pages/Relatorios.tsx";
+import Kanban from "./pages/Kanban.tsx";
 import LayoutAutenticado from "./components/LayoutAutenticado.tsx";
 import RotaProtegida from "./routes/RotaProtegida.tsx";
 import Landing from "./pages/Landing.tsx";
@@ -61,6 +62,10 @@ const router = createBrowserRouter([
               {
                 path: "configuracoes",
                 element: <Configuracoes />,
+              },
+              {
+                path: "kanban",
+                element: <Kanban />,
               },
             ],
           },

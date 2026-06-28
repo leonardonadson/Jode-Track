@@ -92,3 +92,8 @@ class Projeto(Base, IdMixin, TimestampMixin):
         back_populates="projeto",
         cascade="all, delete-orphan"
     )
+    atividades: Mapped[list["Atividade"]] = relationship(
+        "Atividade",
+        back_populates="projeto",
+        cascade="all, delete-orphan",
+    )
