@@ -10,7 +10,7 @@ from app.models.Usuario import Usuario
 from app.models.Cliente import Cliente
 from app.models.Projeto import Projeto
 from app.models.RegistroHoras import RegistroHoras
-from app.models.Atividade import Atividade  # noqa: F401 — garante detecção pelo Alembic
+from app.models.Atividade import Atividade  # noqa: F401
 
 
 def quote_identifier(identifier: str) -> str:
