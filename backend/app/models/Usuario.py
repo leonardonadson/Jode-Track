@@ -29,3 +29,8 @@ class Usuario(Base, IdMixin, TimestampMixin):
         back_populates="usuario",
         cascade="all, delete-orphan"
     )
+    atividades: Mapped[list["Atividade"]] = relationship(
+        "Atividade",
+        back_populates="usuario",
+        cascade="all, delete-orphan",
+    )

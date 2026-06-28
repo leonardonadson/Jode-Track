@@ -21,6 +21,13 @@ class RegistroHoras(Base, IdMixin, TimestampMixin):
         nullable=False,
     )
 
+    atividade_id: Mapped[int | None] = mapped_column(
+        Integer,
+        ForeignKey("atividades.id", ondelete="SET NULL"),
+        nullable=True,
+        default=None,
+    )
+
     inicio: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
@@ -57,7 +64,12 @@ class RegistroHoras(Base, IdMixin, TimestampMixin):
 
     projeto: Mapped["Projeto"] = relationship(
         "Projeto",
-        back_populates="registro_horas", 
+        back_populates="registro_horas",
+    )
+
+    atividade: Mapped["Atividade" | None] = relationship(
+        "Atividade",
+        back_populates="registro_horas",
     )
 
     def __repr__(self) -> str:
