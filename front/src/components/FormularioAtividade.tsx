@@ -2,32 +2,34 @@ import { CalendarDays, ChevronDown, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { listarProjetos, type Projeto } from "../services/projetoService";
-import { type DadosCadastroAtividade, type StatusAtividade } from "../services/atividadeService";
+import { type Atividade, type DadosCadastroAtividade, type StatusAtividade } from "../services/atividadeService";
 import { useAtividadeStore } from "../stores/atividadeStore";
 
 interface FormularioAtividadeProps {
   statusInicial?: StatusAtividade;
+  atividadeEdicao?: Atividade | null;
   onFechar: () => void;
   onSucesso: () => void;
 }
 
 const FormularioAtividade = ({
   statusInicial = "A_FAZER",
+  atividadeEdicao = null,
   onFechar,
   onSucesso,
 }: FormularioAtividadeProps) => {
-  const { adicionarAtividade } = useAtividadeStore();
+  const { adicionarAtividade, editarAtividade } = useAtividadeStore();
 
   const [projetos, setProjetos] = useState<Projeto[]>([]);
   const [carregandoProjetos, setCarregandoProjetos] = useState(true);
   const [salvando, setSalvando] = useState(false);
 
   const [formulario, setFormulario] = useState<DadosCadastroAtividade>({
-    nome: "",
-    descricao: "",
-    projeto_id: undefined,
-    data_entrega: "",
-    status: statusInicial,
+    nome: atividadeEdicao?.nome || "",
+    descricao: atividadeEdicao?.descricao || "",
+    projeto_id: atividadeEdicao?.projeto_id || undefined,
+    data_entrega: atividadeEdicao?.data_entrega || "",
+    status: atividadeEdicao?.status || statusInicial,
   });
 
   const [erros, setErros] = useState<Partial<Record<keyof DadosCadastroAtividade, string>>>({});
@@ -64,15 +66,22 @@ const FormularioAtividade = ({
 
     try {
       setSalvando(true);
-      await adicionarAtividade({
+      const dadosPayload = {
         ...formulario,
         projeto_id: formulario.projeto_id || undefined,
         data_entrega: formulario.data_entrega || undefined,
-      });
-      toast.success("Atividade criada com sucesso!");
+      };
+
+      if (atividadeEdicao) {
+        await editarAtividade(atividadeEdicao.id, dadosPayload);
+        toast.success("Atividade atualizada com sucesso!");
+      } else {
+        await adicionarAtividade(dadosPayload);
+        toast.success("Atividade criada com sucesso!");
+      }
       onSucesso();
     } catch {
-      toast.error("Erro ao criar a atividade.");
+      toast.error(atividadeEdicao ? "Erro ao atualizar a atividade." : "Erro ao criar a atividade.");
     } finally {
       setSalvando(false);
     }
@@ -101,10 +110,10 @@ const FormularioAtividade = ({
               id="titulo-modal-atividade"
               className="text-lg font-bold text-white"
             >
-              Nova Atividade
+              {atividadeEdicao ? "Editar Atividade" : "Nova Atividade"}
             </h2>
             <p className="mt-0.5 text-xs text-slate-400">
-              Adicione uma nova tarefa ao quadro
+              {atividadeEdicao ? "Atualize os detalhes da tarefa" : "Adicione uma nova tarefa ao quadro"}
             </p>
           </div>
           <button
@@ -186,7 +195,7 @@ const FormularioAtividade = ({
             </div>
 
             <div className="grid gap-5 sm:grid-cols-2">
-              {/* Status */}
+              {/* Status (desativado na edição, deve usar drag&drop) */}
               <div>
                 <label htmlFor="atividade-status" className={labelClasse}>
                   Status
@@ -196,7 +205,8 @@ const FormularioAtividade = ({
                     id="atividade-status"
                     value={formulario.status}
                     onChange={(e) => atualizar("status", e.target.value as StatusAtividade)}
-                    className={`${inputClasse} appearance-none pr-9`}
+                    disabled={!!atividadeEdicao}
+                    className={`${inputClasse} appearance-none pr-9 disabled:opacity-50`}
                   >
                     <option value="A_FAZER">A Fazer</option>
                     <option value="FAZENDO">Fazendo</option>
@@ -240,7 +250,7 @@ const FormularioAtividade = ({
               disabled={salvando}
               className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-purple-500 px-6 text-sm font-semibold text-white shadow-lg shadow-purple-500/25 transition hover:bg-purple-400 disabled:opacity-60"
             >
-              {salvando ? "Salvando..." : "Criar atividade"}
+              {salvando ? "Salvando..." : atividadeEdicao ? "Salvar alterações" : "Criar atividade"}
             </button>
           </div>
         </form>

@@ -15,8 +15,9 @@ import {
 import { useCallback, useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import FormularioAtividade from "../components/FormularioAtividade";
+import ModalFinalizarAtividade from "../components/ModalFinalizarAtividade";
 import { listarProjetos, type Projeto } from "../services/projetoService";
-import { type Atividade, type StatusAtividade } from "../services/atividadeService";
+import { type Atividade, type StatusAtividade, type DadosFinalizacaoAtividade } from "../services/atividadeService";
 import { useAtividadeStore } from "../stores/atividadeStore";
 
 type ColunasKanban = Record<StatusAtividade, Atividade[]>;
@@ -76,11 +77,13 @@ const CardAtividade = ({
   index,
   nomeProjeto,
   onRemover,
+  onEditar,
 }: {
   atividade: Atividade;
   index: number;
   nomeProjeto: string;
-  onRemover: (id: string) => void;
+  onRemover: (id: number) => void;
+  onEditar: (atividade: Atividade) => void;
 }) => {
   const [confirmando, setConfirmando] = useState(false);
 
@@ -105,7 +108,12 @@ const CardAtividade = ({
           ref={provided.innerRef}
           {...provided.draggableProps}
           {...provided.dragHandleProps}
-          className={`group cursor-grab rounded-lg border bg-[#1e293b] p-4 shadow-md transition-shadow active:cursor-grabbing ${
+          onClick={(e) => {
+            // Ignora o clique se for no botão de remover
+            if ((e.target as HTMLElement).closest("button")) return;
+            onEditar(atividade);
+          }}
+          className={`group cursor-pointer rounded-lg border bg-[#1e293b] p-4 shadow-md transition-shadow active:cursor-grabbing ${
             snapshot.isDragging
               ? "border-purple-500/60 shadow-xl shadow-purple-900/30 rotate-1 scale-[1.02]"
               : "border-slate-700/60 hover:border-slate-600/80 hover:shadow-lg"
@@ -174,19 +182,25 @@ const CardAtividade = ({
 };
 
 const Kanban = () => {
-  const { atividades, carregando, carregarAtividades, moverAtividade, removerAtividade } =
+  const { atividades, carregando, carregarAtividades, moverAtividade, concluirAtividade, removerAtividade } =
     useAtividadeStore();
 
   const [projetos, setProjetos] = useState<Projeto[]>([]);
   const [modalAberto, setModalAberto] = useState(false);
   const [statusParaNovo, setStatusParaNovo] = useState<StatusAtividade>("A_FAZER");
+  const [atividadeEmEdicao, setAtividadeEmEdicao] = useState<Atividade | null>(null);
+
+  const [atividadeParaFinalizar, setAtividadeParaFinalizar] = useState<{ id: number; origem: StatusAtividade } | null>(null);
+  const [salvandoFinalizacao, setSalvandoFinalizacao] = useState(false);
+
+  const [filtroProjetoId, setFiltroProjetoId] = useState<number | undefined>(undefined);
 
   const carregarDados = useCallback(async () => {
     await Promise.all([
-      carregarAtividades(),
+      carregarAtividades(filtroProjetoId),
       listarProjetos().then(setProjetos).catch(() => {}),
     ]);
-  }, [carregarAtividades]);
+  }, [carregarAtividades, filtroProjetoId]);
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -200,17 +214,27 @@ const Kanban = () => {
     FEITO: atividades.filter((a) => a.status === "FEITO"),
   };
 
-  const obterNomeProjeto = (projetoId: string | number) => {
-    const projeto = projetos.find((p) => String(p.id) === String(projetoId));
+  const obterNomeProjeto = (projetoId: number | null | undefined) => {
+    if (!projetoId) return "";
+    const projeto = projetos.find((p) => p.id === projetoId);
     return projeto?.nome ?? `Projeto #${projetoId}`;
   };
 
-  const abrirModal = (status: StatusAtividade = "A_FAZER") => {
+  const abrirModalNovo = (status: StatusAtividade = "A_FAZER") => {
+    setAtividadeEmEdicao(null);
     setStatusParaNovo(status);
     setModalAberto(true);
   };
 
-  const fecharModal = () => setModalAberto(false);
+  const abrirModalEdicao = (atividade: Atividade) => {
+    setAtividadeEmEdicao(atividade);
+    setModalAberto(true);
+  };
+
+  const fecharModal = () => {
+    setModalAberto(false);
+    setAtividadeEmEdicao(null);
+  };
 
   const handleDragEnd = (result: DropResult) => {
     const { source, destination, draggableId } = result;
@@ -224,12 +248,37 @@ const Kanban = () => {
     }
 
     const novoStatus = destination.droppableId as StatusAtividade;
-    void moverAtividade(draggableId, novoStatus).catch(() => {
+    const idNum = Number(draggableId);
+
+    // Se estiver movendo para FEITO, abre o modal de finalizar em vez de mover direto
+    if (novoStatus === "FEITO") {
+      setAtividadeParaFinalizar({ id: idNum, origem: source.droppableId as StatusAtividade });
+      return;
+    }
+
+    void moverAtividade(idNum, novoStatus).catch(() => {
       toast.error("Erro ao mover a atividade.");
     });
   };
 
-  const handleRemover = async (id: string) => {
+  const confirmarFinalizacao = async (dados: DadosFinalizacaoAtividade) => {
+    if (!atividadeParaFinalizar) return;
+    try {
+      setSalvandoFinalizacao(true);
+      await concluirAtividade(atividadeParaFinalizar.id, dados);
+      toast.success("Atividade finalizada!");
+      setAtividadeParaFinalizar(null);
+    } catch {
+      toast.error("Erro ao finalizar a atividade.");
+      // Se falhar e precisarmos reverter UI (embora o drop já não tenha acontecido efetivamente)
+      // O estado visual do DND reverte automaticamente se não atualizarmos o react state sync de forma que mude a lista, 
+      // mas como o estado não mudou no zustand (não chamamos moverAtividade otimista pro FEITO), o card volta pro lugar!
+    } finally {
+      setSalvandoFinalizacao(false);
+    }
+  };
+
+  const handleRemover = async (id: number) => {
     try {
       await removerAtividade(id);
       toast.success("Atividade removida.");
@@ -254,15 +303,29 @@ const Kanban = () => {
           </p>
         </div>
 
-        <button
-          type="button"
-          id="btn-nova-atividade"
-          onClick={() => abrirModal("A_FAZER")}
-          className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-purple-500 px-5 text-sm font-semibold text-white shadow-lg shadow-purple-500/25 transition hover:bg-purple-400"
-        >
-          <Plus className="h-4 w-4" />
-          Nova Atividade
-        </button>
+        <div className="flex items-center gap-4">
+          <select
+            value={filtroProjetoId ?? ""}
+            onChange={(e) => setFiltroProjetoId(e.target.value ? Number(e.target.value) : undefined)}
+            className="h-10 rounded-md border border-slate-700 bg-[#1e293b] px-3 py-2 text-sm text-slate-100 outline-none transition focus:border-purple-500"
+          >
+            <option value="">Todos os Projetos</option>
+            {projetos.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.nome}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            id="btn-nova-atividade"
+            onClick={() => abrirModalNovo("A_FAZER")}
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-purple-500 px-5 text-sm font-semibold text-white shadow-lg shadow-purple-500/25 transition hover:bg-purple-400"
+          >
+            <Plus className="h-4 w-4" />
+            Nova Atividade
+          </button>
+        </div>
       </div>
 
       {/* Métricas */}
@@ -343,7 +406,7 @@ const Kanban = () => {
                     <button
                       type="button"
                       id={`btn-adicionar-${statusColuna.toLowerCase()}`}
-                      onClick={() => abrirModal(statusColuna)}
+                      onClick={() => abrirModalNovo(statusColuna)}
                       aria-label={`Adicionar atividade em ${config.titulo}`}
                       title={`Adicionar em ${config.titulo}`}
                       className="flex h-7 w-7 items-center justify-center rounded-md text-slate-500 transition hover:bg-white/5 hover:text-slate-300"
@@ -371,7 +434,7 @@ const Kanban = () => {
                             </p>
                             <button
                               type="button"
-                              onClick={() => abrirModal(statusColuna)}
+                              onClick={() => abrirModalNovo(statusColuna)}
                               className="mt-1 text-xs font-semibold text-purple-400 transition hover:text-purple-300"
                             >
                               + Adicionar atividade
@@ -385,7 +448,8 @@ const Kanban = () => {
                             atividade={atividade}
                             index={index}
                             nomeProjeto={obterNomeProjeto(atividade.projeto_id)}
-                            onRemover={(id) => void handleRemover(id)}
+                            onRemover={handleRemover}
+                            onEditar={abrirModalEdicao}
                           />
                         ))}
 
@@ -400,14 +464,24 @@ const Kanban = () => {
         </DragDropContext>
       )}
 
-      {/* Modal formulário */}
+      {/* Modal formulário (Novo ou Editar) */}
       {modalAberto && (
         <FormularioAtividade
           statusInicial={statusParaNovo}
+          atividadeEdicao={atividadeEmEdicao}
           onFechar={fecharModal}
           onSucesso={() => {
             fecharModal();
           }}
+        />
+      )}
+
+      {/* Modal Finalizar */}
+      {atividadeParaFinalizar && (
+        <ModalFinalizarAtividade
+          onFechar={() => setAtividadeParaFinalizar(null)}
+          onConfirmar={confirmarFinalizacao}
+          salvando={salvandoFinalizacao}
         />
       )}
     </section>
