@@ -2,8 +2,8 @@ import axios from "axios";
 import { useActiveUser } from "../stores/activeUser";
 
 export const baseApi = axios.create({
-    baseURL: "http://127.0.0.1:8000",
-    timeout: 1000
+    baseURL: import.meta.env.VITE_API_URL ?? "http://127.0.0.1:8000",
+    timeout: 10000
 });
 
 baseApi.interceptors.request.use(

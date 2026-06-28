@@ -2,9 +2,9 @@ import { Navigate } from "react-router-dom";
 import { useActiveUser } from "../stores/activeUser";
 
 const RedirecionamentoInicial = () => {
-  const emailUsuario = useActiveUser((state) => state.usuario.email);
+  const token = useActiveUser((state) => state.token);
 
-  return <Navigate to={emailUsuario ? "/dashboard" : "/login"} replace />;
+  return <Navigate to={token ? "/dashboard" : "/login"} replace />;
 };
 
 export default RedirecionamentoInicial;

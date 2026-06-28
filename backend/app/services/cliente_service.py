@@ -1,6 +1,5 @@
 from typing import Annotated
 from fastapi import HTTPException, Depends, status
-from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.db.session import SessionDep

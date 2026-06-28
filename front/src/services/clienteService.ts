@@ -9,6 +9,7 @@ export interface DadosCadastroCliente {
 
 export interface Cliente extends DadosCadastroCliente {
   id?: string | number;
+  usuario_id?: string | number;
 }
 
 type RespostaListaClientes = Cliente[] | { data: Cliente[] };
@@ -23,12 +24,12 @@ const normalizarListaClientes = (dados: RespostaListaClientes) => {
 };
 
 export const listarClientes = async () => {
-  const response = await baseApi.get<RespostaListaClientes>("/clientes");
+  const response = await baseApi.get<RespostaListaClientes>("/clientes/");
   return normalizarListaClientes(response.data);
 };
 
 export const cadastrarCliente = async (formulario: DadosCadastroCliente) => {
-  const response = await baseApi.post<Cliente>("/clientes", formulario);
+  const response = await baseApi.post<Cliente>("/clientes/", formulario);
   return response.data;
 };
 
