@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import enum
 from datetime import date, datetime
 
@@ -57,7 +59,7 @@ class Atividade(Base, IdMixin, TimestampMixin):
 
     # Relacionamentos
     usuario: Mapped["Usuario"] = relationship(back_populates="atividades")
-    projeto: Mapped["Projeto" | None] = relationship(back_populates="atividades")
+    projeto: Mapped["Projeto"] = relationship(back_populates="atividades")
     registro_horas: Mapped[list["RegistroHoras"]] = relationship(
         "RegistroHoras",
         back_populates="atividade",

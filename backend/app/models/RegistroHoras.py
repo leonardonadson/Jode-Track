@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from datetime import datetime
 
 from sqlalchemy import DateTime, ForeignKey, Integer, Text
@@ -67,7 +69,7 @@ class RegistroHoras(Base, IdMixin, TimestampMixin):
         back_populates="registro_horas",
     )
 
-    atividade: Mapped["Atividade" | None] = relationship(
+    atividade: Mapped["Atividade"] = relationship(
         "Atividade",
         back_populates="registro_horas",
     )
