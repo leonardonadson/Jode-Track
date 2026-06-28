@@ -89,6 +89,13 @@ class UsuarioService:
         """Atualiza um usuário existente com novas informações."""
         usuario_atual = await self.obter_por_id(usuario_id)
         
+        if "email" in update_data and update_data["email"] != usuario_atual.email:
+            if await self.repository.existe_por_email(update_data["email"]):
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Este e-mail já está em uso por outro usuário."
+                )
+
         try:
             usuario_atualizado = await self.repository.atualizar(usuario_atual, update_data)
             await self.session.commit()
