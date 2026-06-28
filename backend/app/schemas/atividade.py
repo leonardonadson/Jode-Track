@@ -20,6 +20,7 @@ class AtividadeUpdateRequest(BaseModel):
     descricao: str = Field(..., min_length=1, strip_whitespace=True)
     projeto_id: int | None = None
     data_entrega: date | None = None
+    horas_registradas_minutos: int | None = Field(default=None, ge=0)
 
 
 class AtividadeUpdateStatusRequest(BaseModel):
@@ -51,6 +52,7 @@ class AtividadeResponse(BaseModel):
     descricao: str
     status: StatusAtividade
     data_entrega: date | None
+    horas_registradas_minutos: int = 0
     deletado_em: datetime | None
     criado_em: datetime
     atualizado_em: datetime

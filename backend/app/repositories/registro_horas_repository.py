@@ -2,7 +2,7 @@ from typing import Annotated
 from datetime import datetime
 
 from fastapi import Depends
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.db.session import SessionDep
@@ -50,6 +50,59 @@ class RegistroHorasRepository:
             )
             result = await self._session.execute(query)
             return list(result.scalars().all())
+        except SQLAlchemyError:
+            raise
+
+    async def list_by_activity(
+        self,
+        usuario_id: int,
+        atividade_id: int,
+    ) -> list[RegistroHoras]:
+        try:
+            query = (
+                select(RegistroHoras)
+                .where(
+                    RegistroHoras.usuario_id == usuario_id,
+                    RegistroHoras.atividade_id == atividade_id,
+                    RegistroHoras.deletado_em.is_(None),
+                    RegistroHoras.fim.is_not(None),
+                )
+                .order_by(RegistroHoras.inicio.desc())
+            )
+            result = await self._session.execute(query)
+            return list(result.scalars().all())
+        except SQLAlchemyError:
+            raise
+
+    async def get_total_minutes_by_activity_ids(
+        self,
+        usuario_id: int,
+        atividade_ids: list[int],
+    ) -> dict[int, int]:
+        if not atividade_ids:
+            return {}
+
+        try:
+            query = (
+                select(
+                    RegistroHoras.atividade_id,
+                    func.coalesce(func.sum(RegistroHoras.duracao_minutos), 0),
+                )
+                .where(
+                    RegistroHoras.usuario_id == usuario_id,
+                    RegistroHoras.atividade_id.in_(atividade_ids),
+                    RegistroHoras.deletado_em.is_(None),
+                    RegistroHoras.fim.is_not(None),
+                    RegistroHoras.duracao_minutos.is_not(None),
+                )
+                .group_by(RegistroHoras.atividade_id)
+            )
+            result = await self._session.execute(query)
+            return {
+                int(atividade_id): int(total_minutos or 0)
+                for atividade_id, total_minutos in result.all()
+                if atividade_id is not None
+            }
         except SQLAlchemyError:
             raise
 
