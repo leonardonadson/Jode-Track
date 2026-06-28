@@ -14,6 +14,7 @@ import Relatorios from "./pages/Relatorios.tsx";
 import LayoutAutenticado from "./components/LayoutAutenticado.tsx";
 import RotaProtegida from "./routes/RotaProtegida.tsx";
 import Landing from "./pages/Landing.tsx";
+import Configuracoes from "./pages/Configuracoes.tsx";
 
 const router = createBrowserRouter([
   {
@@ -56,6 +57,10 @@ const router = createBrowserRouter([
               {
                 path: "relatorios",
                 element: <Relatorios />,
+              },
+              {
+                path: "configuracoes",
+                element: <Configuracoes />,
               },
             ],
           },
