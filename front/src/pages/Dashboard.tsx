@@ -1,42 +1,97 @@
-import { useEffect, useState } from "react";
-import { Clock, DollarSign, Sparkles, Briefcase, Users, Activity, BarChart2 } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { AlertTriangle, Clock, DollarSign, Sparkles, Briefcase, Users, Activity, BarChart2 } from "lucide-react";
+import { useLocation } from "react-router-dom";
 import { useActiveUser } from "../stores/activeUser";
-import { obterResumoDashboard, type ResumoDashboard } from "../services/dashboardService";
-import { gerarPeriodosMes } from "../utils/relatorio";
+import {
+  obterChaveCacheResumoDashboard,
+  obterResumoDashboard,
+  type ResumoDashboard,
+} from "../services/dashboardService";
+import { getCachedData } from "../utils/requestCache";
+import { InlineLoading } from "../components/LoadingStates";
+
+const DATA_INICIO_HISTORICO = "2000-01-01";
+
+const formatarDataConsulta = (data: Date) => {
+  const ano = data.getFullYear();
+  const mes = String(data.getMonth() + 1).padStart(2, "0");
+  const dia = String(data.getDate()).padStart(2, "0");
+  return `${ano}-${mes}-${dia}`;
+};
 
 const Dashboard = () => {
+  const location = useLocation();
   const usuario = useActiveUser((state) => state.usuario);
   const [resumo, setResumo] = useState<ResumoDashboard | null>(null);
   const [carregando, setCarregando] = useState(true);
+  const [atualizando, setAtualizando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  const dataFimHistorico = useMemo(() => formatarDataConsulta(new Date()), []);
+  const chaveCache = useMemo(
+    () => obterChaveCacheResumoDashboard(DATA_INICIO_HISTORICO, dataFimHistorico),
+    [dataFimHistorico],
+  );
 
-  // Pega o período "Mês atual" gerado dinamicamente
-  const periodoAtual = gerarPeriodosMes()[0];
+  const carregarResumo = useCallback(async (
+    opcoes: { forceRefresh?: boolean; usarCacheVisivel?: boolean } = {},
+  ) => {
+    const cached = getCachedData<ResumoDashboard>(chaveCache);
+    const podeUsarCache = opcoes.usarCacheVisivel !== false && cached;
+
+    if (podeUsarCache) {
+      setResumo(cached);
+      setCarregando(false);
+      setAtualizando(true);
+    } else {
+      setCarregando(true);
+      setAtualizando(false);
+    }
+
+    try {
+      const dados = await obterResumoDashboard(
+        DATA_INICIO_HISTORICO,
+        dataFimHistorico,
+        { forceRefresh: opcoes.forceRefresh ?? Boolean(podeUsarCache) },
+      );
+      setResumo(dados);
+      setErro(null);
+    } catch (error) {
+      console.error("Erro ao carregar dashboard", error);
+      const status = (error as { response?: { status?: number } }).response?.status;
+      if (!podeUsarCache) {
+        setResumo(null);
+      }
+      setErro(
+        status === 401
+          ? "Sua sessão expirou. Faça login novamente para carregar o dashboard."
+          : podeUsarCache
+            ? "Não foi possível atualizar agora. Exibindo os últimos dados carregados."
+            : "Não foi possível carregar o dashboard agora. Tente novamente em instantes.",
+      );
+    } finally {
+      setCarregando(false);
+      setAtualizando(false);
+    }
+  }, [chaveCache, dataFimHistorico]);
 
   useEffect(() => {
-    let ativo = true;
+    void carregarResumo();
+  }, [carregarResumo, location.key]);
 
-    const carregarResumo = async () => {
-      setCarregando(true);
-      try {
-        const dados = await obterResumoDashboard(periodoAtual.dataInicio, periodoAtual.dataFim);
-        if (ativo) {
-          setResumo(dados);
-        }
-      } catch (error) {
-        console.error("Erro ao carregar dashboard", error);
-      } finally {
-        if (ativo) {
-          setCarregando(false);
-        }
+  useEffect(() => {
+    const atualizarAoVoltarParaAba = () => {
+      if (document.visibilityState === "visible") {
+        void carregarResumo({ forceRefresh: true });
       }
     };
 
-    void carregarResumo();
-
+    document.addEventListener("visibilitychange", atualizarAoVoltarParaAba);
     return () => {
-      ativo = false;
+      document.removeEventListener("visibilitychange", atualizarAoVoltarParaAba);
     };
-  }, [periodoAtual.dataInicio, periodoAtual.dataFim]);
+  }, [carregarResumo]);
+
+  const carregandoPrimeiraVez = carregando && !resumo;
 
   const formatarHoras = (minutosTotal: number) => {
     const horas = Math.floor(minutosTotal / 60);
@@ -65,12 +120,30 @@ const Dashboard = () => {
             </h1>
           </div>
           <p className="mt-1 text-gray-400">
-            Confira o seu progresso consolidado neste mês.
+            Confira o seu progresso consolidado.
           </p>
+          {carregandoPrimeiraVez ? (
+            <div className="mt-3">
+              <InlineLoading label="Carregando dashboard..." />
+            </div>
+          ) : atualizando ? (
+            <div className="mt-3">
+              <InlineLoading />
+            </div>
+          ) : null}
         </div>
       </div>
 
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+        {erro ? (
+          <div className="md:col-span-2 lg:col-span-4 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              <p>{erro}</p>
+            </div>
+          </div>
+        ) : null}
+
         {/* Card Horas Trabalhadas */}
         <div className="group relative overflow-hidden rounded-2xl border border-border-dark bg-card-dark p-6 shadow-2xl shadow-black/20 backdrop-blur transition-all hover:border-primary/40">
           <div className="absolute -right-6 -top-6 h-24 w-24 rounded-full bg-primary/10 blur-2xl transition-all group-hover:bg-primary/20" />
@@ -79,9 +152,9 @@ const Dashboard = () => {
               <Clock className="h-6 w-6" />
             </div>
             <div>
-              <p className="text-sm font-medium text-gray-400">Horas no mês</p>
+              <p className="text-sm font-medium text-gray-400">Horas totais</p>
               <h2 className="mt-1 text-2xl font-bold text-white tracking-tight">
-                {carregando ? (
+                {carregandoPrimeiraVez ? (
                   <div className="h-7 w-20 animate-pulse rounded bg-white/10" />
                 ) : (
                   formatarHoras(resumo?.total_minutos ?? 0)
@@ -101,7 +174,7 @@ const Dashboard = () => {
             <div>
               <p className="text-sm font-medium text-gray-400">Estimativa financeira</p>
               <h2 className="mt-1 text-2xl font-bold text-white tracking-tight">
-                {carregando ? (
+                {carregandoPrimeiraVez ? (
                   <div className="h-7 w-28 animate-pulse rounded bg-white/10" />
                 ) : (
                   formatarMoeda(resumo?.total_valor_estimado ?? 0)
@@ -121,7 +194,7 @@ const Dashboard = () => {
             <div>
               <p className="text-sm font-medium text-gray-400">Projetos ativos</p>
               <h2 className="mt-1 text-2xl font-bold text-white tracking-tight">
-                {carregando ? (
+                {carregandoPrimeiraVez ? (
                   <div className="h-7 w-12 animate-pulse rounded bg-white/10" />
                 ) : (
                   resumo?.projetos_ativos ?? 0
@@ -141,7 +214,7 @@ const Dashboard = () => {
             <div>
               <p className="text-sm font-medium text-gray-400">Clientes atendidos</p>
               <h2 className="mt-1 text-2xl font-bold text-white tracking-tight">
-                {carregando ? (
+                {carregandoPrimeiraVez ? (
                   <div className="h-7 w-12 animate-pulse rounded bg-white/10" />
                 ) : (
                   resumo?.clientes_atendidos ?? 0
@@ -163,13 +236,15 @@ const Dashboard = () => {
           </div>
           
           <div className="flex flex-col gap-4">
-            {carregando ? (
+            {carregandoPrimeiraVez ? (
               Array.from({ length: 3 }).map((_, i) => (
                 <div key={i} className="flex items-center justify-between">
                   <div className="h-5 w-40 animate-pulse rounded bg-white/10" />
                   <div className="h-5 w-16 animate-pulse rounded bg-white/10" />
                 </div>
               ))
+            ) : erro && !resumo ? (
+              <p className="text-sm text-gray-500">Dados indisponíveis.</p>
             ) : resumo?.top_projetos && resumo.top_projetos.length > 0 ? (
               resumo.top_projetos.map((projeto, idx) => (
                 <div key={idx} className="flex items-center justify-between group">
@@ -182,7 +257,7 @@ const Dashboard = () => {
                 </div>
               ))
             ) : (
-              <p className="text-sm text-gray-500">Nenhum dado disponível.</p>
+              <p className="text-sm text-gray-500">Nenhuma hora registrada.</p>
             )}
           </div>
         </div>
@@ -197,13 +272,15 @@ const Dashboard = () => {
           </div>
           
           <div className="flex flex-col gap-4">
-            {carregando ? (
+            {carregandoPrimeiraVez ? (
               Array.from({ length: 3 }).map((_, i) => (
                 <div key={i} className="flex flex-col gap-2">
                   <div className="h-4 w-56 animate-pulse rounded bg-white/10" />
                   <div className="h-3 w-32 animate-pulse rounded bg-white/5" />
                 </div>
               ))
+            ) : erro && !resumo ? (
+              <p className="text-sm text-gray-500">Dados indisponíveis.</p>
             ) : resumo?.ultimos_registros && resumo.ultimos_registros.length > 0 ? (
               resumo.ultimos_registros.map((registro) => (
                 <div key={registro.id} className="flex flex-col gap-1 border-l-2 border-primary/30 pl-3 transition-colors hover:border-primary-hover">
