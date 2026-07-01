@@ -6,6 +6,7 @@ import { useNavigate, Link } from "react-router-dom";
 import { validarEmail, validarSenha } from "../utils/validarCadastroUsuario";
 import { extrairUsuarioLogin, fazerLogin, obterUsuarioLogado } from "../services/authService";
 import { useActiveUser } from "../stores/activeUser";
+import LoadingButton from "./LoadingButton";
 
 interface Erros {
   email: string | null;
@@ -20,6 +21,7 @@ const FormularioLogin = () => {
     email: null,
     senha: null,
   });
+  const [enviando, setEnviando] = useState(false);
   const activeUser = useActiveUser((state) => state);
 
   const validacoesFormulario = {
@@ -34,6 +36,10 @@ const FormularioLogin = () => {
 
   const executarLogin = async (event: React.SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (enviando) {
+      return;
+    }
+
     const chaves = Object.keys(validacoesFormulario);
 
     const objetoErros: Erros = {
@@ -55,6 +61,7 @@ const FormularioLogin = () => {
 
     if (!Object.values(objetoErros).some((erro) => erro !== null)) {
       try {
+        setEnviando(true);
         const response = await fazerLogin({
           email,
           senha,
@@ -73,6 +80,8 @@ const FormularioLogin = () => {
           : null;
 
         toast.error(mensagem ?? "Erro ao fazer login");
+      } finally {
+        setEnviando(false);
       }
     }
   };
@@ -106,6 +115,7 @@ const FormularioLogin = () => {
           }}
           onBlur={validarCampo}
           erro={errosValidacao.email}
+          disabled={enviando}
         />
 
         <Input
@@ -120,11 +130,17 @@ const FormularioLogin = () => {
           }}
           onBlur={validarCampo}
           erro={errosValidacao.senha}
+          disabled={enviando}
         />
 
-        <button className="w-full mt-2 bg-primary hover:bg-primary-hover active:translate-y-[0px] hover:translate-y-[-1px] transition-all duration-200 text-white font-semibold py-2.5 px-4 rounded-md shadow-md hover:shadow-primary/15 hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none">
+        <LoadingButton
+          type="submit"
+          loading={enviando}
+          loadingText="Entrando..."
+          className="w-full mt-2 inline-flex items-center justify-center gap-2 bg-primary hover:bg-primary-hover active:translate-y-[0px] hover:translate-y-[-1px] transition-all duration-200 text-white font-semibold py-2.5 px-4 rounded-md shadow-md hover:shadow-primary/15 hover:shadow-lg disabled:transform-none"
+        >
           Entrar
-        </button>
+        </LoadingButton>
       </form>
       <div className="text-center text-sm text-gray-400 mt-2">
         Não tem uma conta?

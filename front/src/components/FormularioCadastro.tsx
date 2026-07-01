@@ -11,6 +11,7 @@ import {
   validarComparacaoSenha,
 } from "../utils/validarCadastroUsuario";
 import { cadastrarUsuario } from "../services/authService";
+import LoadingButton from "./LoadingButton";
 
 interface Erros {
   nome: string | null;
@@ -34,6 +35,7 @@ const FormularioCadastro = () => {
     senha: null,
     confirmacaoSenha: null,
   });
+  const [enviando, setEnviando] = useState(false);
 
   const valoresCampos = {
     nome,
@@ -53,6 +55,10 @@ const FormularioCadastro = () => {
 
   const enviarCadastro = async (event: React.SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (enviando) {
+      return;
+    }
+
     const chaves = Object.keys(validacoesFormulario);
 
     const objetoErros: Erros = {
@@ -85,6 +91,7 @@ const FormularioCadastro = () => {
 
     if (!Object.values(objetoErros).some((erro) => erro !== null)) {
       try {
+        setEnviando(true);
         await cadastrarUsuario({
           nome,
           sobrenome,
@@ -100,6 +107,8 @@ const FormularioCadastro = () => {
             : "Erro no cadastro";
 
         toast.error(mensagemErro);
+      } finally {
+        setEnviando(false);
       }
     }
   };
@@ -137,6 +146,7 @@ const FormularioCadastro = () => {
             }}
             onBlur={validacaoCampos}
             erro={errosValidacao.nome}
+            disabled={enviando}
           />
 
           <Input
@@ -151,6 +161,7 @@ const FormularioCadastro = () => {
             }}
             onBlur={validacaoCampos}
             erro={errosValidacao.sobrenome}
+            disabled={enviando}
           />
         </div>
 
@@ -166,6 +177,7 @@ const FormularioCadastro = () => {
           }}
           onBlur={validacaoCampos}
           erro={errosValidacao.email}
+          disabled={enviando}
         />
 
         <Input
@@ -180,6 +192,7 @@ const FormularioCadastro = () => {
           }}
           onBlur={validacaoCampos}
           erro={errosValidacao.senha}
+          disabled={enviando}
         />
 
         <Input
@@ -194,11 +207,17 @@ const FormularioCadastro = () => {
           }}
           onBlur={validacaoCampos}
           erro={errosValidacao.confirmacaoSenha}
+          disabled={enviando}
         />
 
-        <button className="w-full mt-2 bg-primary hover:bg-primary-hover active:translate-y-[0px] hover:translate-y-[-1px] transition-all duration-200 text-white font-semibold py-2.5 px-4 rounded-md shadow-md hover:shadow-primary/15 hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none">
+        <LoadingButton
+          type="submit"
+          loading={enviando}
+          loadingText="Criando conta..."
+          className="w-full mt-2 inline-flex items-center justify-center gap-2 bg-primary hover:bg-primary-hover active:translate-y-[0px] hover:translate-y-[-1px] transition-all duration-200 text-white font-semibold py-2.5 px-4 rounded-md shadow-md hover:shadow-primary/15 hover:shadow-lg disabled:transform-none"
+        >
           Cadastrar Conta
-        </button>
+        </LoadingButton>
       </form>
       <div className="text-center text-sm text-gray-400 mt-2">
         Já tem uma conta?
