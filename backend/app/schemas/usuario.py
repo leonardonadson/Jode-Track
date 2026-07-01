@@ -20,3 +20,8 @@ class UsuarioResponse(BaseModel):
     model_config = ConfigDict(
         from_attributes=True
     )
+
+class UsuarioUpdate(BaseModel):
+    nome: Annotated[str | None, Field(None, min_length=3, description="Primeiro nome do usuário")] = None
+    sobrenome: Annotated[str | None, Field(None, min_length=3, description="Sobrenome do usuário")] = None
+    email: Annotated[EmailStr | None, Field(None, description="Email do usuário")] = None

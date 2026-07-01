@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from datetime import datetime
 
 from sqlalchemy import DateTime, ForeignKey, Integer, Text
@@ -19,6 +21,13 @@ class RegistroHoras(Base, IdMixin, TimestampMixin):
         Integer,
         ForeignKey("projetos.id", ondelete="CASCADE"),
         nullable=False,
+    )
+
+    atividade_id: Mapped[int | None] = mapped_column(
+        Integer,
+        ForeignKey("atividades.id", ondelete="SET NULL"),
+        nullable=True,
+        default=None,
     )
 
     inicio: Mapped[datetime] = mapped_column(
@@ -57,7 +66,12 @@ class RegistroHoras(Base, IdMixin, TimestampMixin):
 
     projeto: Mapped["Projeto"] = relationship(
         "Projeto",
-        back_populates="registro_horas", 
+        back_populates="registro_horas",
+    )
+
+    atividade: Mapped["Atividade"] = relationship(
+        "Atividade",
+        back_populates="registro_horas",
     )
 
     def __repr__(self) -> str:
