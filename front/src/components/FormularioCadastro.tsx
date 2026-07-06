@@ -3,6 +3,7 @@ import axios from "axios";
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import toast from "react-hot-toast";
+import { Eye, EyeOff } from "lucide-react";
 import {
   validarNome,
   validarSobrenome,
@@ -27,6 +28,8 @@ const FormularioCadastro = () => {
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
   const [confirmacaoSenha, setConfirmacaoSenha] = useState("");
+  const [mostrarSenha, setMostrarSenha] = useState(false);
+  const [mostrarConfirmacaoSenha, setMostrarConfirmacaoSenha] = useState(false);
   const [errosValidacao, setErrosValidacao] = useState<Erros>({
     nome: null,
     sobrenome: null,
@@ -170,7 +173,7 @@ const FormularioCadastro = () => {
 
         <Input
           label="Senha"
-          type="password"
+          type={mostrarSenha ? "text" : "password"}
           name="senha"
           required={true}
           placeholder="*******"
@@ -180,11 +183,20 @@ const FormularioCadastro = () => {
           }}
           onBlur={validacaoCampos}
           erro={errosValidacao.senha}
+          rightElement={
+            <button
+              type="button"
+              onClick={() => setMostrarSenha(!mostrarSenha)}
+              className="text-gray-400 hover:text-gray-200 transition-colors"
+            >
+              {mostrarSenha ? <EyeOff size={20} /> : <Eye size={20} />}
+            </button>
+          }
         />
 
         <Input
           label="Confirmação Senha"
-          type="password"
+          type={mostrarConfirmacaoSenha ? "text" : "password"}
           name="confirmacaoSenha"
           required={true}
           placeholder="*******"
@@ -194,6 +206,15 @@ const FormularioCadastro = () => {
           }}
           onBlur={validacaoCampos}
           erro={errosValidacao.confirmacaoSenha}
+          rightElement={
+            <button
+              type="button"
+              onClick={() => setMostrarConfirmacaoSenha(!mostrarConfirmacaoSenha)}
+              className="text-gray-400 hover:text-gray-200 transition-colors"
+            >
+              {mostrarConfirmacaoSenha ? <EyeOff size={20} /> : <Eye size={20} />}
+            </button>
+          }
         />
 
         <button className="w-full mt-2 bg-primary hover:bg-primary-hover active:translate-y-[0px] hover:translate-y-[-1px] transition-all duration-200 text-white font-semibold py-2.5 px-4 rounded-md shadow-md hover:shadow-primary/15 hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none">
