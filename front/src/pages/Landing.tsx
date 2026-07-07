@@ -11,6 +11,7 @@ import {
   X
 } from "lucide-react";
 import { useActiveUser } from "../stores/activeUser";
+import LogoJodeTrack from "../components/LogoJodeTrack";
 
 export default function Landing() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = React.useState(false);
@@ -22,19 +23,8 @@ export default function Landing() {
       <header className="fixed top-0 w-full z-50 bg-bg-dark/80 backdrop-blur-md border-b border-border-dark">
         <div className="w-[min(1120px,calc(100%-32px))] mx-auto">
           <div className="flex justify-between items-center h-16">
-            <Link to="/" className="flex items-center gap-2">
-              <svg width="32" height="32" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <rect width="40" height="40" rx="12" fill="url(#jodeGrad)"/>
-                <path d="M14 12 h12 v12 c0 3.3 -2.7 6 -6 6 c-3.3 0 -6 -2.7 -6 -6" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>
-                <circle cx="20" cy="14" r="2.5" fill="#10B981"/>
-                <defs>
-                  <linearGradient id="jodeGrad" x1="0" y1="0" x2="40" y2="40">
-                    <stop stopColor="#9333ea"/>
-                    <stop offset="1" stopColor="#d946ef"/>
-                  </linearGradient>
-                </defs>
-              </svg>
-              <span className="font-bold text-xl tracking-tight">JodeTrack</span>
+            <Link to="/" className="flex items-center">
+              <LogoJodeTrack size={32} wordmarkClassName="text-xl" />
             </Link>
             
             {/* Desktop Nav */}
@@ -318,19 +308,8 @@ export default function Landing() {
       {/* Footer */}
       <footer className="border-t border-border-dark py-12 bg-bg-dark">
         <div className="w-[min(1120px,calc(100%-32px))] mx-auto flex flex-col md:flex-row justify-between items-center gap-6">
-          <Link to="/" className="flex items-center gap-2">
-            <svg width="24" height="24" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <rect width="40" height="40" rx="12" fill="url(#jodeGradFooter)"/>
-              <path d="M14 12 h12 v12 c0 3.3 -2.7 6 -6 6 c-3.3 0 -6 -2.7 -6 -6" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>
-              <circle cx="20" cy="14" r="2.5" fill="#10B981"/>
-              <defs>
-                <linearGradient id="jodeGradFooter" x1="0" y1="0" x2="40" y2="40">
-                  <stop stopColor="#9333ea"/>
-                  <stop offset="1" stopColor="#d946ef"/>
-                </linearGradient>
-              </defs>
-            </svg>
-            <span className="font-bold text-gray-200">JodeTrack</span>
+          <Link to="/" className="flex items-center">
+            <LogoJodeTrack size={24} wordmarkClassName="text-gray-200" />
           </Link>
           
           <div className="flex gap-6 text-sm text-gray-400">
