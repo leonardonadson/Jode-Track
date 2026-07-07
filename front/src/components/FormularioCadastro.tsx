@@ -3,6 +3,7 @@ import axios from "axios";
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import toast from "react-hot-toast";
+import { Eye, EyeOff } from "lucide-react";
 import {
   validarNome,
   validarSobrenome,
@@ -28,6 +29,8 @@ const FormularioCadastro = () => {
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
   const [confirmacaoSenha, setConfirmacaoSenha] = useState("");
+  const [mostrarSenha, setMostrarSenha] = useState(false);
+  const [mostrarConfirmacaoSenha, setMostrarConfirmacaoSenha] = useState(false);
   const [errosValidacao, setErrosValidacao] = useState<Erros>({
     nome: null,
     sobrenome: null,
@@ -182,7 +185,7 @@ const FormularioCadastro = () => {
 
         <Input
           label="Senha"
-          type="password"
+          type={mostrarSenha ? "text" : "password"}
           name="senha"
           required={true}
           placeholder="*******"
@@ -193,11 +196,22 @@ const FormularioCadastro = () => {
           onBlur={validacaoCampos}
           erro={errosValidacao.senha}
           disabled={enviando}
+          rightElement={
+            <button
+              type="button"
+              disabled={enviando}
+              aria-label={mostrarSenha ? "Ocultar senha" : "Mostrar senha"}
+              onClick={() => setMostrarSenha(!mostrarSenha)}
+              className="text-gray-400 hover:text-gray-200 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {mostrarSenha ? <EyeOff size={20} /> : <Eye size={20} />}
+            </button>
+          }
         />
 
         <Input
           label="Confirmação Senha"
-          type="password"
+          type={mostrarConfirmacaoSenha ? "text" : "password"}
           name="confirmacaoSenha"
           required={true}
           placeholder="*******"
@@ -208,6 +222,21 @@ const FormularioCadastro = () => {
           onBlur={validacaoCampos}
           erro={errosValidacao.confirmacaoSenha}
           disabled={enviando}
+          rightElement={
+            <button
+              type="button"
+              disabled={enviando}
+              aria-label={
+                mostrarConfirmacaoSenha
+                  ? "Ocultar confirmação de senha"
+                  : "Mostrar confirmação de senha"
+              }
+              onClick={() => setMostrarConfirmacaoSenha(!mostrarConfirmacaoSenha)}
+              className="text-gray-400 hover:text-gray-200 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {mostrarConfirmacaoSenha ? <EyeOff size={20} /> : <Eye size={20} />}
+            </button>
+          }
         />
 
         <LoadingButton
