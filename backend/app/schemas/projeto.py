@@ -38,6 +38,7 @@ class ProjetoResponse(ProjetoBase):
     id: int
     cliente_id: int
     usuario_id: int
+    total_minutos: int = 0
     criado_em: datetime
     atualizado_em: Optional[datetime] = None
 

@@ -3,6 +3,7 @@ import { useState } from "react";
 import toast from "react-hot-toast";
 import { criarCategoriaHora } from "../services/categoriaHoraService";
 import type { CategoriaHora } from "../services/horasService";
+import LoadingButton from "./LoadingButton";
 
 interface PropsModalCategoriaHora {
   onClose: () => void;
@@ -16,6 +17,10 @@ const ModalCategoriaHora = ({ onClose, onCriada }: PropsModalCategoriaHora) => {
 
   const salvar = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (salvando) {
+      return;
+    }
+
     if (!nome.trim()) {
       setErro("Informe o nome da categoria.");
       return;
@@ -85,13 +90,14 @@ const ModalCategoriaHora = ({ onClose, onCriada }: PropsModalCategoriaHora) => {
           >
             Cancelar
           </button>
-          <button
+          <LoadingButton
             type="submit"
-            disabled={salvando}
-            className="inline-flex h-9 items-center justify-center rounded-md bg-purple-300 px-5 text-sm font-semibold text-[#241333] transition hover:bg-purple-200 disabled:opacity-60"
+            loading={salvando}
+            loadingText="Salvando..."
+            className="inline-flex h-9 items-center justify-center gap-2 rounded-md bg-purple-300 px-5 text-sm font-semibold text-[#241333] transition hover:bg-purple-200"
           >
-            {salvando ? "Salvando..." : "Criar"}
-          </button>
+            Criar
+          </LoadingButton>
         </div>
       </form>
     </div>

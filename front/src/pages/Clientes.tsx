@@ -1,64 +1,39 @@
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import FormularioCliente from "../components/FormularioCliente";
-import {
-  excluirCliente,
-  listarClientes,
-  type Cliente,
-} from "../services/clienteService";
+import LoadingButton from "../components/LoadingButton";
+import { InlineLoading, PageSkeleton } from "../components/LoadingStates";
+import type { Cliente } from "../services/clienteService";
+import { useClienteStore } from "../stores/clienteStore";
 import { formatarCnpj } from "../utils/validarCliente";
 
 const obterChaveCliente = (cliente: Cliente) => cliente.id ?? cliente.cnpj;
 type ModalCliente = "cadastro" | "detalhes" | "edicao" | "exclusao" | null;
 
 const Clientes = () => {
-  const [clientes, setClientes] = useState<Cliente[]>([]);
-  const [carregando, setCarregando] = useState(true);
-  const [erro, setErro] = useState<string | null>(null);
+  const {
+    clientes,
+    carregando,
+    atualizando,
+    erro,
+    carregarClientes,
+    deletarCliente,
+  } = useClienteStore();
   const [modalCliente, setModalCliente] = useState<ModalCliente>(null);
   const [clienteSelecionado, setClienteSelecionado] = useState<Cliente | null>(
     null,
   );
   const [excluindo, setExcluindo] = useState(false);
 
-  const carregarClientes = async () => {
-    try {
-      setCarregando(true);
-      setErro(null);
-      const clientesApi = await listarClientes();
-      setClientes(clientesApi);
-    } catch {
-      setErro("Não foi possível carregar os clientes.");
-    } finally {
-      setCarregando(false);
-    }
-  };
-
   useEffect(() => {
-    let componenteAtivo = true;
+    void carregarClientes().catch(() => {});
+  }, [carregarClientes]);
 
-    void listarClientes()
-      .then((clientesApi) => {
-        if (componenteAtivo) {
-          setClientes(clientesApi);
-          setErro(null);
-        }
-      })
-      .catch(() => {
-        if (componenteAtivo) {
-          setErro("Não foi possível carregar os clientes.");
-        }
-      })
-      .finally(() => {
-        if (componenteAtivo) {
-          setCarregando(false);
-        }
-      });
-
-    return () => {
-      componenteAtivo = false;
-    };
-  }, []);
+  const atualizarClientes = () => {
+    void carregarClientes({ forceRefresh: true }).catch(() => {
+      toast.error("Não foi possível atualizar os clientes.");
+    });
+  };
 
   const abrirCadastro = () => {
     setClienteSelecionado(null);
@@ -77,17 +52,20 @@ const Clientes = () => {
   };
 
   const confirmarExclusao = async () => {
+    if (excluindo) {
+      return;
+    }
+
     if (!clienteSelecionado) {
       return;
     }
 
     try {
       setExcluindo(true);
-      await excluirCliente(clienteSelecionado.id ?? clienteSelecionado.cnpj);
+      await deletarCliente(clienteSelecionado.id ?? clienteSelecionado.cnpj);
       toast.dismiss();
       toast.success("Cliente excluído com sucesso");
       fecharModal();
-      await carregarClientes();
     } catch {
       toast.dismiss();
       toast.error("Erro ao excluir cliente");
@@ -125,26 +103,24 @@ const Clientes = () => {
 
       <div className="overflow-hidden rounded-lg border border-border-dark bg-card-dark shadow-2xl shadow-black/20 backdrop-blur">
         <div className="flex items-center justify-between border-b border-white/10 px-4 py-4 md:px-5">
-          <h2 className="text-lg font-semibold text-white">Clientes cadastrados</h2>
-          <button
+          <div className="flex items-center gap-3">
+            <h2 className="text-lg font-semibold text-white">Clientes cadastrados</h2>
+            {atualizando ? <InlineLoading /> : null}
+          </div>
+          <LoadingButton
             type="button"
-            onClick={() => void carregarClientes()}
-            className="rounded-md border border-white/10 px-3 py-1.5 text-sm font-semibold text-gray-300 transition hover:border-primary/40 hover:bg-primary/10 hover:text-white"
+            loading={atualizando}
+            loadingText="Atualizando..."
+            onClick={atualizarClientes}
+            className="inline-flex items-center justify-center gap-2 rounded-md border border-white/10 px-3 py-1.5 text-sm font-semibold text-gray-300 transition hover:border-primary/40 hover:bg-primary/10 hover:text-white"
           >
             Atualizar
-          </button>
+          </LoadingButton>
         </div>
 
-        {carregando ? (
-          <div className="grid gap-3 p-4 md:p-5">
-            {Array.from({ length: 3 }).map((_, index) => (
-              <div
-                key={index}
-                className="h-16 animate-pulse rounded-md bg-slate-900/70"
-              />
-            ))}
-          </div>
-        ) : erro ? (
+        {carregando && clientes.length === 0 ? (
+          <PageSkeleton rows={3} className="p-4 md:p-5" />
+        ) : erro && clientes.length === 0 ? (
           <div className="p-6 text-center">
             <p className="text-sm text-red-300">{erro}</p>
           </div>
@@ -294,7 +270,7 @@ const Clientes = () => {
                 onCancel={fecharModal}
                 onSuccess={() => {
                   fecharModal();
-                  void carregarClientes();
+                  atualizarClientes();
                 }}
               />
             ) : null}
@@ -306,7 +282,7 @@ const Clientes = () => {
                 onCancel={fecharModal}
                 onSuccess={() => {
                   fecharModal();
-                  void carregarClientes();
+                  atualizarClientes();
                 }}
               />
             ) : null}
@@ -388,14 +364,15 @@ const Clientes = () => {
                   >
                     Cancelar
                   </button>
-                  <button
+                  <LoadingButton
                     type="button"
                     onClick={() => void confirmarExclusao()}
-                    disabled={excluindo}
-                    className="inline-flex items-center justify-center rounded-md bg-[#e11d48] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#be123c] disabled:cursor-not-allowed disabled:opacity-60"
+                    loading={excluindo}
+                    loadingText="Excluindo..."
+                    className="inline-flex items-center justify-center gap-2 rounded-md bg-[#e11d48] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#be123c]"
                   >
-                    {excluindo ? "Excluindo..." : "Excluir cliente"}
-                  </button>
+                    Excluir cliente
+                  </LoadingButton>
                 </div>
               </div>
             ) : null}

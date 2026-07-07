@@ -1,6 +1,7 @@
 from typing import Annotated
+from datetime import date
 
-from fastapi import APIRouter, Depends, Path, status
+from fastapi import APIRouter, Depends, Path, Query, status
 
 from app.core.security.security_context import CurrentUserDep
 from app.schemas.projeto import ProjetoCreate, ProjetoUpdate, ProjetoResponse
@@ -35,9 +36,11 @@ async def cadastrar_projeto(
 async def listar_projetos(
     usuario_logado: CurrentUserDep,
     projeto_service: ProjetoServiceDep,
+    dataInicio: date | None = Query(None, description="Data inicial para total de horas (YYYY-MM-DD)"),
+    dataFim: date | None = Query(None, description="Data final para total de horas (YYYY-MM-DD)"),
 ):
-    """Retorna todos os projetos cadastrados pelo usuário autenticado."""
-    return await projeto_service.listar_projetos(usuario_logado.id)
+    """Retorna todos os projetos cadastrados pelo usuário autenticado com total de horas agregado."""
+    return await projeto_service.listar_projetos(usuario_logado.id, dataInicio, dataFim)
 
 
 @router.get(

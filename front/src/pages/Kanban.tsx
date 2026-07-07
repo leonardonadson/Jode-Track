@@ -16,10 +16,11 @@ import {
 import { useCallback, useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import FormularioAtividade from "../components/FormularioAtividade";
+import { InlineLoading } from "../components/LoadingStates";
 import ModalFinalizarAtividade from "../components/ModalFinalizarAtividade";
-import { listarProjetos, type Projeto } from "../services/projetoService";
 import { type Atividade, type StatusAtividade, type DadosFinalizacaoAtividade } from "../services/atividadeService";
 import { useAtividadeStore } from "../stores/atividadeStore";
+import { useProjetoStore } from "../stores/projetoStore";
 import { formatarDuracaoMinutos } from "../utils/formatar";
 
 type ColunasKanban = Record<StatusAtividade, Atividade[]>;
@@ -80,12 +81,14 @@ const CardAtividade = ({
   nomeProjeto,
   onRemover,
   onEditar,
+  removendo,
 }: {
   atividade: Atividade;
   index: number;
   nomeProjeto: string;
   onRemover: (id: number) => void;
   onEditar: (atividade: Atividade) => void;
+  removendo: boolean;
 }) => {
   const [confirmando, setConfirmando] = useState(false);
 
@@ -93,6 +96,9 @@ const CardAtividade = ({
     if (!confirmando) {
       setConfirmando(true);
       setTimeout(() => setConfirmando(false), 2500);
+      return;
+    }
+    if (removendo) {
       return;
     }
     onRemover(atividade.id);
@@ -131,6 +137,7 @@ const CardAtividade = ({
                 <button
                   type="button"
                   onClick={handleRemover}
+                  disabled={removendo}
                   aria-label={
                     confirmando
                       ? `Confirmar exclusão de ${atividade.nome}`
@@ -138,7 +145,7 @@ const CardAtividade = ({
                   }
                   title={confirmando ? "Clique novamente para confirmar" : "Remover"}
                   className={`shrink-0 flex h-7 w-7 items-center justify-center rounded-md transition ${
-                    confirmando
+                    confirmando || removendo
                       ? "bg-rose-500/20 text-rose-300"
                       : "text-slate-600 opacity-0 group-hover:opacity-100 hover:bg-rose-500/10 hover:text-rose-300"
                   }`}
@@ -192,13 +199,27 @@ const CardAtividade = ({
 };
 
 const Kanban = () => {
-  const { atividades, carregando, carregarAtividades, moverAtividade, concluirAtividade, removerAtividade } =
+  const {
+    atividades,
+    carregando,
+    atualizando,
+    carregarAtividades,
+    moverAtividade,
+    concluirAtividade,
+    removerAtividade,
+  } =
     useAtividadeStore();
+  const {
+    projetos,
+    carregando: carregandoProjetos,
+    atualizando: atualizandoProjetos,
+    carregarProjetos,
+  } = useProjetoStore();
 
-  const [projetos, setProjetos] = useState<Projeto[]>([]);
   const [modalAberto, setModalAberto] = useState(false);
   const [statusParaNovo, setStatusParaNovo] = useState<StatusAtividade>("A_FAZER");
   const [atividadeEmEdicao, setAtividadeEmEdicao] = useState<Atividade | null>(null);
+  const [removendoAtividadeId, setRemovendoAtividadeId] = useState<number | null>(null);
 
   const [atividadeParaFinalizar, setAtividadeParaFinalizar] = useState<{ id: number; origem: StatusAtividade } | null>(null);
   const [salvandoFinalizacao, setSalvandoFinalizacao] = useState(false);
@@ -206,11 +227,15 @@ const Kanban = () => {
   const [filtroProjetoId, setFiltroProjetoId] = useState<number | undefined>(undefined);
 
   const carregarDados = useCallback(async () => {
-    await Promise.all([
-      carregarAtividades(filtroProjetoId),
-      listarProjetos().then(setProjetos).catch(() => {}),
-    ]);
-  }, [carregarAtividades, filtroProjetoId]);
+    try {
+      await Promise.all([
+        carregarAtividades(filtroProjetoId),
+        carregarProjetos(),
+      ]);
+    } catch {
+      toast.error("Não foi possível atualizar os dados do quadro.");
+    }
+  }, [carregarAtividades, carregarProjetos, filtroProjetoId]);
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -297,11 +322,18 @@ const Kanban = () => {
   };
 
   const handleRemover = async (id: number) => {
+    if (removendoAtividadeId === id) {
+      return;
+    }
+
     try {
+      setRemovendoAtividadeId(id);
       await removerAtividade(id);
       toast.success("Atividade removida.");
     } catch {
       toast.error("Erro ao remover a atividade.");
+    } finally {
+      setRemovendoAtividadeId(null);
     }
   };
 
@@ -319,15 +351,23 @@ const Kanban = () => {
           <p className="mt-2 text-base text-slate-400">
             Gerencie suas tarefas com o quadro Kanban.
           </p>
+          {atualizando || atualizandoProjetos ? (
+            <div className="mt-3">
+              <InlineLoading />
+            </div>
+          ) : null}
         </div>
 
         <div className="flex items-center gap-4">
           <select
             value={filtroProjetoId ?? ""}
             onChange={(e) => setFiltroProjetoId(e.target.value ? Number(e.target.value) : undefined)}
+            disabled={carregandoProjetos && projetos.length === 0}
             className="h-10 rounded-md border border-slate-700 bg-[#1e293b] px-3 py-2 text-sm text-slate-100 outline-none transition focus:border-purple-500"
           >
-            <option value="">Todos os Projetos</option>
+            <option value="">
+              {carregandoProjetos && projetos.length === 0 ? "Carregando projetos..." : "Todos os Projetos"}
+            </option>
             {projetos.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.nome}
@@ -379,7 +419,7 @@ const Kanban = () => {
       </div>
 
       {/* Quadro Kanban */}
-      {carregando ? (
+      {carregando && atividades.length === 0 ? (
         <div className="grid gap-5 lg:grid-cols-3">
           {ORDEM_COLUNAS.map((status) => (
             <div
@@ -468,6 +508,7 @@ const Kanban = () => {
                             nomeProjeto={obterNomeProjeto(atividade.projeto_id)}
                             onRemover={handleRemover}
                             onEditar={abrirModalEdicao}
+                            removendo={removendoAtividadeId === atividade.id}
                           />
                         ))}
 

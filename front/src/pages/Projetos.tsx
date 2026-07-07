@@ -21,12 +21,15 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import { useNavigate } from "react-router-dom";
 import FormularioProjeto from "../components/FormularioProjeto";
-import { listarClientes, type Cliente } from "../services/clienteService";
+import LoadingButton from "../components/LoadingButton";
+import { InlineLoading } from "../components/LoadingStates";
+import { listarAtividades, type Atividade } from "../services/atividadeService";
 import { listarRegistrosPorProjeto, type RegistroHora } from "../services/horasService";
 import {
   type Projeto,
   type StatusProjeto,
 } from "../services/projetoService";
+import { useClienteStore } from "../stores/clienteStore";
 import { useProjetoStore } from "../stores/projetoStore";
 import { formatarHorasDecimais, formatarMoeda } from "../utils/formatar";
 
@@ -126,6 +129,13 @@ const obterIntervaloPeriodicidade = (periodicidade: Periodicidade) => {
   }
 };
 
+const formatarDataConsulta = (data: Date) => {
+  const ano = data.getFullYear();
+  const mes = String(data.getMonth() + 1).padStart(2, "0");
+  const dia = String(data.getDate()).padStart(2, "0");
+  return `${ano}-${mes}-${dia}`;
+};
+
 const registroNoPeriodo = (registro: RegistroHora, periodicidade: Periodicidade) => {
   const intervalo = obterIntervaloPeriodicidade(periodicidade);
   if (!intervalo) {
@@ -157,13 +167,18 @@ const Projetos = () => {
   const {
     projetos,
     carregando: carregandoProjetos,
+    atualizando: atualizandoProjetos,
     erro: erroProjetos,
     carregarProjetos,
     deletarProjeto,
   } = useProjetoStore();
+  const {
+    clientes,
+    carregando: carregandoClientes,
+    atualizando: atualizandoClientes,
+    carregarClientes,
+  } = useClienteStore();
 
-  const [clientes, setClientes] = useState<Cliente[]>([]);
-  const [carregandoClientes, setCarregandoClientes] = useState(true);
   const [modalProjeto, setModalProjeto] = useState<ModalProjeto>(null);
   const [projetoSelecionado, setProjetoSelecionado] = useState<Projeto | null>(null);
   const [excluindo, setExcluindo] = useState(false);
@@ -171,20 +186,36 @@ const Projetos = () => {
   const [periodicidade, setPeriodicidade] = useState<Periodicidade>("MES_ATUAL");
   const [ordenacao, setOrdenacao] = useState<OrdenacaoProjetos>("PROJETO_ASC");
   const [registrosPorProjeto, setRegistrosPorProjeto] = useState<Record<string, RegistroHora[]>>({});
+  const [atividades, setAtividades] = useState<Atividade[]>([]);
 
-  const carregarDados = useCallback(async () => {
-    try {
-      setCarregandoClientes(true);
-      await Promise.all([
-        carregarProjetos(),
-        listarClientes().then((lista) => setClientes(lista)),
-      ]);
-    } catch {
-      toast.error("Não foi possível carregar os dados de projetos.");
-    } finally {
-      setCarregandoClientes(false);
+  const periodoConsulta = useMemo(() => {
+    const intervalo = obterIntervaloPeriodicidade(periodicidade);
+    if (!intervalo) {
+      return {};
     }
-  }, [carregarProjetos]);
+
+    const fimInclusivo = new Date(intervalo.fim.getTime() - 1);
+    return {
+      dataInicio: formatarDataConsulta(intervalo.inicio),
+      dataFim: formatarDataConsulta(fimInclusivo),
+    };
+  }, [periodicidade]);
+
+  const carregarDados = useCallback(async (forceRefresh = false) => {
+    const [resultadoProjetos, resultadoClientes, resultadoAtividades] = await Promise.allSettled([
+      carregarProjetos({ forceRefresh, ...periodoConsulta }),
+      carregarClientes({ forceRefresh }),
+      listarAtividades(undefined, { forceRefresh }),
+    ]);
+
+    if (resultadoAtividades.status === "fulfilled") {
+      setAtividades(resultadoAtividades.value);
+    }
+
+    if (resultadoProjetos.status === "rejected" || resultadoClientes.status === "rejected") {
+      toast.error("Não foi possível carregar os dados de projetos.");
+    }
+  }, [carregarClientes, carregarProjetos, periodoConsulta]);
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -199,20 +230,35 @@ const Projetos = () => {
     }
 
     let ativo = true;
-    Promise.all(
+    Promise.allSettled(
       projetos.map(async (projeto) => {
         const registros = await listarRegistrosPorProjeto(projeto.id ?? projeto.nome);
         return [String(projeto.id), registros] as const;
       }),
     )
-      .then((entradas) => {
+      .then((resultados) => {
         if (ativo) {
-          setRegistrosPorProjeto(Object.fromEntries(entradas));
+          setRegistrosPorProjeto((atuais) => {
+            const proximos: Record<string, RegistroHora[]> = {};
+
+            resultados.forEach((resultado, index) => {
+              const projetoId = String(projetos[index]?.id);
+              if (!projetoId || projetoId === "undefined") {
+                return;
+              }
+              proximos[projetoId] =
+                resultado.status === "fulfilled"
+                  ? resultado.value[1]
+                  : atuais[projetoId] ?? [];
+            });
+
+            return proximos;
+          });
         }
       })
       .catch(() => {
         if (ativo) {
-          setRegistrosPorProjeto({});
+          setRegistrosPorProjeto((atuais) => atuais);
         }
       });
 
@@ -222,15 +268,33 @@ const Projetos = () => {
   }, [projetos]);
 
   const horasPorProjeto = useMemo(() => {
+    const horasAtividadesPorProjeto = atividades.reduce<Record<string, number>>((acumulado, atividade) => {
+      if (!atividade.projeto_id || atividade.status !== "FEITO") {
+        return acumulado;
+      }
+
+      const projetoId = String(atividade.projeto_id);
+      acumulado[projetoId] =
+        (acumulado[projetoId] ?? 0) + (atividade.horas_registradas_minutos ?? 0);
+      return acumulado;
+    }, {});
+
     return Object.fromEntries(
-      Object.entries(registrosPorProjeto).map(([projetoId, registros]) => [
-        projetoId,
-        registros
+      projetos.map((projeto) => {
+        const projetoId = String(projeto.id);
+        const totalRegistros = (registrosPorProjeto[projetoId] ?? [])
           .filter((registro) => registroNoPeriodo(registro, periodicidade))
-          .reduce((soma, registro) => soma + registro.duracao_minutos, 0),
-      ]),
+          .reduce((soma, registro) => soma + registro.duracao_minutos, 0);
+        const totalAtividades = horasAtividadesPorProjeto[projetoId] ?? 0;
+        const totalApi = projeto.total_minutos;
+
+        return [
+          projetoId,
+          totalApi !== undefined ? totalApi : Math.max(totalRegistros, totalAtividades),
+        ] as const;
+      }),
     );
-  }, [periodicidade, registrosPorProjeto]);
+  }, [atividades, periodicidade, projetos, registrosPorProjeto]);
 
   const abrirCadastro = () => {
     setProjetoSelecionado(null);
@@ -254,6 +318,10 @@ const Projetos = () => {
   };
 
   const confirmarExclusao = async () => {
+    if (excluindo) {
+      return;
+    }
+
     if (!projetoSelecionado) {
       return;
     }
@@ -306,7 +374,10 @@ const Projetos = () => {
   const IconeOrdenacao = ordenacaoAtiva.Icone;
   const totalHorasMinutos = Object.values(horasPorProjeto).reduce((soma, valor) => soma + valor, 0);
   const faturamentoEstimado = projetos.reduce((soma, projeto) => soma + Number(projeto.valor || 0), 0);
-  const carregando = carregandoProjetos || carregandoClientes;
+  const carregando =
+    (carregandoProjetos && projetos.length === 0) ||
+    (carregandoClientes && clientes.length === 0);
+  const atualizando = atualizandoProjetos || atualizandoClientes;
 
   return (
     <section className="flex flex-col gap-8">
@@ -316,6 +387,7 @@ const Projetos = () => {
           <p className="mt-2 text-base text-slate-400">
             Gerencie e acompanhe o progresso dos seus trabalhos.
           </p>
+          {atualizando ? <div className="mt-3"><InlineLoading /></div> : null}
         </div>
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -532,14 +604,15 @@ const Projetos = () => {
                 >
                   Cancelar
                 </button>
-                <button
+                <LoadingButton
                   type="button"
                   onClick={() => void confirmarExclusao()}
-                  disabled={excluindo}
-                  className="inline-flex h-10 items-center justify-center rounded-md bg-rose-500 px-5 text-sm font-semibold text-white transition hover:bg-rose-400 disabled:opacity-60"
+                  loading={excluindo}
+                  loadingText="Excluindo..."
+                  className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-rose-500 px-5 text-sm font-semibold text-white transition hover:bg-rose-400"
                 >
-                  {excluindo ? "Excluindo..." : "Excluir"}
-                </button>
+                  Excluir
+                </LoadingButton>
               </div>
             </div>
           ) : (
@@ -558,7 +631,7 @@ const Projetos = () => {
                 onCancel={fecharModal}
                 onSuccess={() => {
                   fecharModal();
-                  void carregarDados();
+                  void carregarDados(true);
                 }}
               />
             </div>

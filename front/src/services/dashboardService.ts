@@ -1,4 +1,5 @@
 import { baseApi } from "../utils/api";
+import { DEFAULT_LIST_TTL_MS, fetchWithCache } from "../utils/requestCache";
 
 export interface ProjetoResumo {
   nome: string;
@@ -22,12 +23,24 @@ export interface ResumoDashboard {
   ultimos_registros: RegistroRecente[];
 }
 
+export const DASHBOARD_RESUMO_CACHE_PREFIX = "dashboard:resumo:";
+
+export const obterChaveCacheResumoDashboard = (dataInicio: string, dataFim: string) =>
+  `${DASHBOARD_RESUMO_CACHE_PREFIX}${dataInicio}:${dataFim}`;
+
 export const obterResumoDashboard = async (
   dataInicio: string,
   dataFim: string,
+  opcoes: { forceRefresh?: boolean } = {},
 ): Promise<ResumoDashboard> => {
-  const response = await baseApi.get<ResumoDashboard>("/dashboard/resumo", {
-    params: { dataInicio, dataFim },
-  });
-  return response.data;
+  return fetchWithCache(
+    obterChaveCacheResumoDashboard(dataInicio, dataFim),
+    async () => {
+      const response = await baseApi.get<ResumoDashboard>("/dashboard/resumo", {
+        params: { dataInicio, dataFim },
+      });
+      return response.data;
+    },
+    { ttlMs: DEFAULT_LIST_TTL_MS, forceRefresh: opcoes.forceRefresh },
+  );
 };

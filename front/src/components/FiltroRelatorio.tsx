@@ -1,11 +1,7 @@
-import { useEffect, useState } from "react";
-import type { Cliente } from "../services/clienteService";
-import type { Projeto } from "../services/projetoService";
-import {
-  buscarClientesParaFiltro,
-  buscarProjetosPorCliente,
-  buscarProjetosParaFiltro,
-} from "../services/relatorioService";
+import { useEffect, useMemo, useState } from "react";
+import LoadingButton from "./LoadingButton";
+import { useClienteStore } from "../stores/clienteStore";
+import { useProjetoStore } from "../stores/projetoStore";
 import type {
   FiltroRelatorio as DadosFiltroRelatorio,
   TipoFiltroRelatorio,
@@ -22,62 +18,59 @@ type ModoPeriodo = "mes_atual" | "mes_anterior" | "personalizado";
 const periodos = gerarPeriodosMes();
 
 const FiltroRelatorio = ({ onGerar, carregando = false }: FiltroRelatorioProps) => {
+  const {
+    clientes,
+    carregando: carregandoClientes,
+    carregarClientes,
+  } = useClienteStore();
+  const {
+    projetos,
+    carregando: carregandoProjetos,
+    carregarProjetos,
+  } = useProjetoStore();
   const [tipo, setTipo] = useState<TipoFiltroRelatorio>("cliente");
-  const [clientes, setClientes] = useState<Cliente[]>([]);
-  const [projetos, setProjetos] = useState<Projeto[]>([]);
   const [clienteId, setClienteId] = useState<string>("");
   const [projetoId, setProjetoId] = useState<string>("");
   const [modoPeriodo, setModoPeriodo] = useState<ModoPeriodo>("mes_atual");
   const [dataInicio, setDataInicio] = useState(periodos[0].dataInicio);
   const [dataFim, setDataFim] = useState(periodos[0].dataFim);
-  const [carregandoDados, setCarregandoDados] = useState(true);
 
   useEffect(() => {
-    let ativo = true;
-    void buscarClientesParaFiltro()
-      .then((lista) => { if (ativo) setClientes(lista); })
-      .finally(() => { if (ativo) setCarregandoDados(false); });
-    return () => { ativo = false; };
-  }, []);
+    void carregarClientes().catch(() => {});
+  }, [carregarClientes]);
 
   useEffect(() => {
-    let ativo = true;
-    if (tipo === "projeto") {
-      void buscarProjetosParaFiltro()
-        .then((lista) => { if (ativo) setProjetos(lista); })
-        .finally(() => { if (ativo) setCarregandoDados(false); });
+    if (tipo === "projeto" || (tipo === "cliente" && clienteId)) {
+      void carregarProjetos().catch(() => {});
     }
-    return () => { ativo = false; };
-  }, [tipo]);
+  }, [carregarProjetos, clienteId, tipo]);
 
-  useEffect(() => {
-    let ativo = true;
+  const projetosDisponiveis = useMemo(() => {
     if (tipo === "cliente" && clienteId) {
-      void buscarProjetosPorCliente(clienteId)
-        .then((lista) => { if (ativo) setProjetos(lista); })
-        .finally(() => { if (ativo) setCarregandoDados(false); });
+      return projetos.filter((projeto) => String(projeto.cliente_id) === clienteId);
     }
-    return () => { ativo = false; };
-  }, [clienteId, tipo]);
+    return projetos;
+  }, [clienteId, projetos, tipo]);
 
+  const carregandoClientesSelect = carregandoClientes && clientes.length === 0;
+  const carregandoProjetosSelect = carregandoProjetos && projetos.length === 0;
+  const carregandoDados =
+    carregandoClientesSelect ||
+    (tipo === "projeto" && carregandoProjetosSelect) ||
+    (tipo === "cliente" && Boolean(clienteId) && carregandoProjetosSelect);
   const handleTipoCliente = () => {
     setTipo("cliente");
     setProjetoId("");
-    setProjetos([]);
-    setCarregandoDados(false);
   };
 
   const handleTipoProjeto = () => {
     setTipo("projeto");
     setClienteId("");
-    setCarregandoDados(true);
   };
 
   const handleClienteChange = (valor: string) => {
     setClienteId(valor);
     setProjetoId("");
-    setProjetos([]);
-    setCarregandoDados(!!valor);
   };
 
   const handleModoPeriodo = (modo: ModoPeriodo) => {
@@ -158,7 +151,7 @@ const FiltroRelatorio = ({ onGerar, carregando = false }: FiltroRelatorioProps) 
               id="filtro-cliente"
               value={clienteId}
               onChange={(e) => handleClienteChange(e.target.value)}
-              disabled={carregandoDados}
+              disabled={carregandoClientesSelect}
               className="w-full rounded-md border border-border-dark bg-slate-900/80 px-3 py-2.5 text-sm text-gray-100 outline-none transition focus:border-primary/50 focus:ring-1 focus:ring-primary/30 disabled:opacity-50"
             >
               <option value="">Selecione um cliente...</option>
@@ -181,8 +174,10 @@ const FiltroRelatorio = ({ onGerar, carregando = false }: FiltroRelatorioProps) 
               disabled={carregandoDados}
               className="w-full rounded-md border border-border-dark bg-slate-900/80 px-3 py-2.5 text-sm text-gray-100 outline-none transition focus:border-primary/50 focus:ring-1 focus:ring-primary/30 disabled:opacity-50"
             >
-              <option value="">Selecione um projeto...</option>
-              {projetos.map((p) => (
+              <option value="">
+                {carregandoProjetosSelect ? "Carregando projetos..." : "Selecione um projeto..."}
+              </option>
+              {projetosDisponiveis.map((p) => (
                 <option key={String(p.id)} value={String(p.id)}>
                   {p.nome}
                 </option>
@@ -192,11 +187,11 @@ const FiltroRelatorio = ({ onGerar, carregando = false }: FiltroRelatorioProps) 
         )}
 
         {/* Projetos do cliente (info) */}
-        {tipo === "cliente" && clienteId && projetos.length > 0 && (
+        {tipo === "cliente" && clienteId && projetosDisponiveis.length > 0 && (
           <div className="flex items-end">
             <p className="text-xs text-gray-500">
-              <span className="font-semibold text-gray-300">{projetos.length}</span>{" "}
-              {projetos.length === 1 ? "projeto encontrado" : "projetos encontrados"} para este cliente
+              <span className="font-semibold text-gray-300">{projetosDisponiveis.length}</span>{" "}
+              {projetosDisponiveis.length === 1 ? "projeto encontrado" : "projetos encontrados"} para este cliente
             </p>
           </div>
         )}
@@ -258,30 +253,20 @@ const FiltroRelatorio = ({ onGerar, carregando = false }: FiltroRelatorioProps) 
       </div>
 
       {/* Botão gerar */}
-      <button
+      <LoadingButton
         type="button"
         id="btn-gerar-relatorio"
         onClick={handleGerar}
-        disabled={!podeGerar || carregando}
-        className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-primary/20 transition hover:-translate-y-0.5 hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0"
+        disabled={!podeGerar}
+        loading={carregando}
+        loadingText="Gerando..."
+        className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-primary/20 transition hover:-translate-y-0.5 hover:bg-primary-hover disabled:hover:translate-y-0"
       >
-        {carregando ? (
-          <>
-            <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-            </svg>
-            Gerando...
-          </>
-        ) : (
-          <>
-            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path d="M9 17H7A5 5 0 0 1 7 7h2M15 7h2a5 5 0 0 1 0 10h-2M8 12h8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-            </svg>
-            Gerar Relatório
-          </>
-        )}
-      </button>
+        <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M9 17H7A5 5 0 0 1 7 7h2M15 7h2a5 5 0 0 1 0 10h-2M8 12h8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+        </svg>
+        Gerar Relatório
+      </LoadingButton>
     </div>
   );
 };

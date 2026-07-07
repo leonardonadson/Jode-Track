@@ -14,18 +14,27 @@ export type { ResultadoRelatorio, FiltroRelatorio, ResumoProjetoRelatorio };
 
 // ─── Listagem para preenchimento de filtros ───────────────────────────────────
 
-export const buscarClientesParaFiltro = async (): Promise<Cliente[]> => {
-  return listarClientes();
+interface OpcoesListagem {
+  forceRefresh?: boolean;
+}
+
+export const buscarClientesParaFiltro = async (
+  opcoes: OpcoesListagem = {},
+): Promise<Cliente[]> => {
+  return listarClientes(opcoes);
 };
 
-export const buscarProjetosParaFiltro = async (): Promise<Projeto[]> => {
-  return listarProjetos();
+export const buscarProjetosParaFiltro = async (
+  opcoes: OpcoesListagem = {},
+): Promise<Projeto[]> => {
+  return listarProjetos(opcoes);
 };
 
 export const buscarProjetosPorCliente = async (
   clienteId: string | number,
+  opcoes: OpcoesListagem = {},
 ): Promise<Projeto[]> => {
-  const todos = await listarProjetos();
+  const todos = await listarProjetos(opcoes);
   return todos.filter((p) => String(p.cliente_id) === String(clienteId));
 };
 
