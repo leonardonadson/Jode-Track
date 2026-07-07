@@ -1,6 +1,7 @@
 import Input from "./Input";
 import toast from "react-hot-toast";
 import { useState } from "react";
+import { Eye, EyeOff } from "lucide-react";
 import axios from "axios";
 import { useNavigate, Link } from "react-router-dom";
 import { validarEmail, validarSenha } from "../utils/validarCadastroUsuario";
@@ -16,6 +17,7 @@ const FormularioLogin = () => {
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
+  const [mostrarSenha, setMostrarSenha] = useState(false);
   const [errosValidacao, setErrosValidacao] = useState<Erros>({
     email: null,
     senha: null,
@@ -108,19 +110,46 @@ const FormularioLogin = () => {
           erro={errosValidacao.email}
         />
 
-        <Input
-          type="password"
-          label="Senha"
-          name="senha"
-          required={true}
-          placeholder="********"
-          value={senha}
-          onChange={(event) => {
-            setSenha(event.target.value);
-          }}
-          onBlur={validarCampo}
-          erro={errosValidacao.senha}
-        />
+        <div className="flex flex-col gap-1.5 w-full text-left">
+          <label
+            htmlFor="senha"
+            className="text-sm font-medium text-gray-400 transition-colors duration-200 focus-within:text-primary"
+          >
+            Senha
+          </label>
+          <div className="relative w-full">
+            <input
+              onBlur={validarCampo}
+              name="senha"
+              id="senha"
+              type={mostrarSenha ? "text" : "password"}
+              required={true}
+              placeholder="********"
+              value={senha}
+              onChange={(event) => {
+                setSenha(event.target.value);
+              }}
+              className={`w-full bg-slate-900/60 border rounded-md pl-4 pr-10 py-2.5 text-base text-gray-100 placeholder-gray-500 outline-none transition-all duration-200 focus:border-primary/50 focus:bg-slate-900/80 focus:ring-3 focus:ring-primary/15 disabled:opacity-50 disabled:cursor-not-allowed ${
+                errosValidacao.senha
+                  ? "border-[#fb7185] focus:border-[#fb7185] focus:ring-[#fb7185]/20"
+                  : "border-white/10"
+              }`}
+            />
+            <button
+              type="button"
+              onClick={() => setMostrarSenha((prev) => !prev)}
+              tabIndex={-1}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-200 focus:outline-none transition-colors duration-200"
+            >
+              {mostrarSenha ? <EyeOff size={18} /> : <Eye size={18} />}
+            </button>
+          </div>
+          {errosValidacao.senha ? (
+            <span className="mt-1 text-xs font-medium text-[#fecdd3] animate-slide-in">
+              {errosValidacao.senha}
+            </span>
+          ) : null}
+        </div>
 
         <button className="w-full mt-2 bg-primary hover:bg-primary-hover active:translate-y-[0px] hover:translate-y-[-1px] transition-all duration-200 text-white font-semibold py-2.5 px-4 rounded-md shadow-md hover:shadow-primary/15 hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none">
           Entrar
