@@ -17,6 +17,10 @@ const Relatorios = () => {
   const [filtroAtual, setFiltroAtual] = useState<TFiltroRelatorio | null>(null);
 
   const handleGerar = async (filtro: TFiltroRelatorio) => {
+    if (carregando) {
+      return;
+    }
+
     try {
       setCarregando(true);
       setFiltroAtual(filtro);

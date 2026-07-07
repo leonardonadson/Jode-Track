@@ -1,9 +1,10 @@
 import { CalendarDays, ChevronDown, Clock3, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
-import { listarProjetos, type Projeto } from "../services/projetoService";
 import { type Atividade, type DadosCadastroAtividade, type DadosAtualizacaoAtividade, type StatusAtividade } from "../services/atividadeService";
 import { useAtividadeStore } from "../stores/atividadeStore";
+import { useProjetoStore } from "../stores/projetoStore";
+import LoadingButton from "./LoadingButton";
 
 interface FormularioAtividadeProps {
   statusInicial?: StatusAtividade;
@@ -19,9 +20,12 @@ const FormularioAtividade = ({
   onSucesso,
 }: FormularioAtividadeProps) => {
   const { adicionarAtividade, editarAtividade } = useAtividadeStore();
+  const {
+    projetos,
+    carregando: carregandoProjetos,
+    carregarProjetos,
+  } = useProjetoStore();
 
-  const [projetos, setProjetos] = useState<Projeto[]>([]);
-  const [carregandoProjetos, setCarregandoProjetos] = useState(true);
   const [salvando, setSalvando] = useState(false);
   const [horasConcluidas, setHorasConcluidas] = useState(() => {
     const minutos = atividadeEdicao?.horas_registradas_minutos ?? 0;
@@ -42,13 +46,15 @@ const FormularioAtividade = ({
   const [erros, setErros] = useState<Partial<Record<keyof DadosCadastroAtividade, string>>>({});
 
   useEffect(() => {
-    listarProjetos()
-      .then(setProjetos)
-      .catch(() => toast.error("Não foi possível carregar os projetos."))
-      .finally(() => setCarregandoProjetos(false));
-  }, []);
+    void carregarProjetos().catch(() => {
+      toast.error("Não foi possível carregar os projetos.");
+    });
+  }, [carregarProjetos]);
 
-  const atualizar = (campo: keyof DadosCadastroAtividade, valor: string) => {
+  const atualizar = (
+    campo: keyof DadosCadastroAtividade,
+    valor: DadosCadastroAtividade[keyof DadosCadastroAtividade],
+  ) => {
     setFormulario((prev) => ({ ...prev, [campo]: valor }));
     if (erros[campo]) {
       setErros((prev) => ({ ...prev, [campo]: undefined }));
@@ -83,6 +89,7 @@ const FormularioAtividade = ({
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (salvando) return;
     if (!validar()) return;
 
     try {
@@ -200,13 +207,15 @@ const FormularioAtividade = ({
               <div className="relative">
                 <select
                   id="atividade-projeto"
-                  value={String(formulario.projeto_id)}
-                  onChange={(e) => atualizar("projeto_id", e.target.value)}
-                  disabled={carregandoProjetos}
+                  value={formulario.projeto_id ? String(formulario.projeto_id) : ""}
+                  onChange={(e) => atualizar("projeto_id", e.target.value ? Number(e.target.value) : undefined)}
+                  disabled={carregandoProjetos && projetos.length === 0}
                   className={`${inputClasse} appearance-none pr-9 ${erros.projeto_id ? inputErroClasse : ""} disabled:opacity-50`}
                 >
                   <option value="">
-                    {carregandoProjetos ? "Carregando projetos..." : "Sem projeto (opcional)"}
+                    {carregandoProjetos && projetos.length === 0
+                      ? "Carregando projetos..."
+                      : "Sem projeto (opcional)"}
                   </option>
                   {projetos.map((projeto) => (
                     <option key={String(projeto.id)} value={String(projeto.id)}>
@@ -303,13 +312,14 @@ const FormularioAtividade = ({
             >
               Cancelar
             </button>
-            <button
+            <LoadingButton
               type="submit"
-              disabled={salvando}
-              className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-purple-500 px-6 text-sm font-semibold text-white shadow-lg shadow-purple-500/25 transition hover:bg-purple-400 disabled:opacity-60"
+              loading={salvando}
+              loadingText="Salvando..."
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-purple-500 px-6 text-sm font-semibold text-white shadow-lg shadow-purple-500/25 transition hover:bg-purple-400"
             >
-              {salvando ? "Salvando..." : atividadeEdicao ? "Salvar alterações" : "Criar atividade"}
-            </button>
+              {atividadeEdicao ? "Salvar alterações" : "Criar atividade"}
+            </LoadingButton>
           </div>
         </form>
       </div>

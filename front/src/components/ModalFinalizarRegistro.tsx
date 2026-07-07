@@ -11,6 +11,7 @@ import {
   formatarDuracaoRelogio,
   formatarHora,
 } from "../utils/formatar";
+import LoadingButton from "./LoadingButton";
 import ModalCategoriaHora from "./ModalCategoriaHora";
 
 interface PropsModalFinalizarRegistro {
@@ -59,6 +60,10 @@ const ModalFinalizarRegistro = ({
 
   const salvar = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (salvando) {
+      return;
+    }
+
     const descricaoInvalida = !descricao.trim();
     const categoriaInvalida = !categoriaId;
 
@@ -194,13 +199,14 @@ const ModalFinalizarRegistro = ({
           >
             Cancelar
           </button>
-          <button
+          <LoadingButton
             type="submit"
-            disabled={salvando}
-            className="inline-flex h-9 items-center justify-center rounded-md bg-purple-300 px-5 text-sm font-semibold text-[#241333] transition hover:bg-purple-200 disabled:opacity-60"
+            loading={salvando}
+            loadingText="Salvando..."
+            className="inline-flex h-9 items-center justify-center gap-2 rounded-md bg-purple-300 px-5 text-sm font-semibold text-[#241333] transition hover:bg-purple-200"
           >
-            {salvando ? "Salvando..." : "Salvar Registro"}
-          </button>
+            Salvar Registro
+          </LoadingButton>
         </footer>
       </form>
 

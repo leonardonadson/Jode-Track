@@ -1,6 +1,7 @@
 import { X } from "lucide-react";
 import { useState } from "react";
 import type { DadosFinalizacaoAtividade } from "../services/atividadeService";
+import LoadingButton from "./LoadingButton";
 
 interface ModalFinalizarAtividadeProps {
   onFechar: () => void;
@@ -16,6 +17,7 @@ const ModalFinalizarAtividade = ({
   const [horas, setHoras] = useState("");
 
   const handleConfirmarComHoras = () => {
+    if (salvando) return;
     const min = horas.trim() ? parseInt(horas, 10) * 60 : null;
     onConfirmar({
       horas_trabalhadas_minutos: min,
@@ -23,6 +25,7 @@ const ModalFinalizarAtividade = ({
   };
 
   const handleConfirmarSemHoras = () => {
+    if (salvando) return;
     onConfirmar({});
   };
 
@@ -82,22 +85,25 @@ const ModalFinalizarAtividade = ({
         </div>
 
         <div className="flex flex-col-reverse gap-3 border-t border-slate-700 px-6 py-5 sm:flex-row sm:justify-end">
-          <button
+          <LoadingButton
             type="button"
             onClick={handleConfirmarSemHoras}
-            disabled={salvando}
-            className="inline-flex h-10 items-center justify-center rounded-md border border-slate-600 px-5 text-sm font-semibold text-slate-300 transition hover:bg-white/5 hover:text-white disabled:opacity-60"
+            loading={salvando}
+            loadingText="Salvando..."
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-slate-600 px-5 text-sm font-semibold text-slate-300 transition hover:bg-white/5 hover:text-white"
           >
             Apenas Finalizar
-          </button>
-          <button
+          </LoadingButton>
+          <LoadingButton
             type="button"
             onClick={handleConfirmarComHoras}
             disabled={salvando || !horas.trim()}
-            className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-emerald-500 px-6 text-sm font-semibold text-white shadow-lg shadow-emerald-500/25 transition hover:bg-emerald-400 disabled:opacity-60 disabled:bg-emerald-600"
+            loading={salvando}
+            loadingText="Salvando..."
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-emerald-500 px-6 text-sm font-semibold text-white shadow-lg shadow-emerald-500/25 transition hover:bg-emerald-400 disabled:bg-emerald-600"
           >
-            {salvando ? "Salvando..." : "Finalizar e Registrar Horas"}
-          </button>
+            Finalizar e Registrar Horas
+          </LoadingButton>
         </div>
       </div>
     </div>

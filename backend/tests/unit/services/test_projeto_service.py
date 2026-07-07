@@ -93,7 +93,7 @@ class TestListarProjetos:
         resultado = await service.listar_projetos(USUARIO_ID)
 
         assert resultado == projetos
-        mock_repository.listar_por_usuario.assert_awaited_once_with(USUARIO_ID)
+        mock_repository.listar_por_usuario.assert_awaited_once_with(USUARIO_ID, None, None)
 
 
 class TestObterProjetoPorId:

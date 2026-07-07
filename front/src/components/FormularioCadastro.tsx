@@ -3,6 +3,7 @@ import axios from "axios";
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import toast from "react-hot-toast";
+import { Eye, EyeOff } from "lucide-react";
 import {
   validarNome,
   validarSobrenome,
@@ -11,6 +12,7 @@ import {
   validarComparacaoSenha,
 } from "../utils/validarCadastroUsuario";
 import { cadastrarUsuario } from "../services/authService";
+import LoadingButton from "./LoadingButton";
 
 interface Erros {
   nome: string | null;
@@ -27,6 +29,8 @@ const FormularioCadastro = () => {
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
   const [confirmacaoSenha, setConfirmacaoSenha] = useState("");
+  const [mostrarSenha, setMostrarSenha] = useState(false);
+  const [mostrarConfirmacaoSenha, setMostrarConfirmacaoSenha] = useState(false);
   const [errosValidacao, setErrosValidacao] = useState<Erros>({
     nome: null,
     sobrenome: null,
@@ -34,6 +38,7 @@ const FormularioCadastro = () => {
     senha: null,
     confirmacaoSenha: null,
   });
+  const [enviando, setEnviando] = useState(false);
 
   const valoresCampos = {
     nome,
@@ -53,6 +58,10 @@ const FormularioCadastro = () => {
 
   const enviarCadastro = async (event: React.SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (enviando) {
+      return;
+    }
+
     const chaves = Object.keys(validacoesFormulario);
 
     const objetoErros: Erros = {
@@ -85,6 +94,7 @@ const FormularioCadastro = () => {
 
     if (!Object.values(objetoErros).some((erro) => erro !== null)) {
       try {
+        setEnviando(true);
         await cadastrarUsuario({
           nome,
           sobrenome,
@@ -100,6 +110,8 @@ const FormularioCadastro = () => {
             : "Erro no cadastro";
 
         toast.error(mensagemErro);
+      } finally {
+        setEnviando(false);
       }
     }
   };
@@ -137,6 +149,7 @@ const FormularioCadastro = () => {
             }}
             onBlur={validacaoCampos}
             erro={errosValidacao.nome}
+            disabled={enviando}
           />
 
           <Input
@@ -151,6 +164,7 @@ const FormularioCadastro = () => {
             }}
             onBlur={validacaoCampos}
             erro={errosValidacao.sobrenome}
+            disabled={enviando}
           />
         </div>
 
@@ -166,11 +180,12 @@ const FormularioCadastro = () => {
           }}
           onBlur={validacaoCampos}
           erro={errosValidacao.email}
+          disabled={enviando}
         />
 
         <Input
           label="Senha"
-          type="password"
+          type={mostrarSenha ? "text" : "password"}
           name="senha"
           required={true}
           placeholder="*******"
@@ -180,11 +195,23 @@ const FormularioCadastro = () => {
           }}
           onBlur={validacaoCampos}
           erro={errosValidacao.senha}
+          disabled={enviando}
+          rightElement={
+            <button
+              type="button"
+              disabled={enviando}
+              aria-label={mostrarSenha ? "Ocultar senha" : "Mostrar senha"}
+              onClick={() => setMostrarSenha(!mostrarSenha)}
+              className="text-gray-400 hover:text-gray-200 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {mostrarSenha ? <EyeOff size={20} /> : <Eye size={20} />}
+            </button>
+          }
         />
 
         <Input
           label="Confirmação Senha"
-          type="password"
+          type={mostrarConfirmacaoSenha ? "text" : "password"}
           name="confirmacaoSenha"
           required={true}
           placeholder="*******"
@@ -194,11 +221,32 @@ const FormularioCadastro = () => {
           }}
           onBlur={validacaoCampos}
           erro={errosValidacao.confirmacaoSenha}
+          disabled={enviando}
+          rightElement={
+            <button
+              type="button"
+              disabled={enviando}
+              aria-label={
+                mostrarConfirmacaoSenha
+                  ? "Ocultar confirmação de senha"
+                  : "Mostrar confirmação de senha"
+              }
+              onClick={() => setMostrarConfirmacaoSenha(!mostrarConfirmacaoSenha)}
+              className="text-gray-400 hover:text-gray-200 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {mostrarConfirmacaoSenha ? <EyeOff size={20} /> : <Eye size={20} />}
+            </button>
+          }
         />
 
-        <button className="w-full mt-2 bg-primary hover:bg-primary-hover active:translate-y-[0px] hover:translate-y-[-1px] transition-all duration-200 text-white font-semibold py-2.5 px-4 rounded-md shadow-md hover:shadow-primary/15 hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none">
+        <LoadingButton
+          type="submit"
+          loading={enviando}
+          loadingText="Criando conta..."
+          className="w-full mt-2 inline-flex items-center justify-center gap-2 bg-primary hover:bg-primary-hover active:translate-y-[0px] hover:translate-y-[-1px] transition-all duration-200 text-white font-semibold py-2.5 px-4 rounded-md shadow-md hover:shadow-primary/15 hover:shadow-lg disabled:transform-none"
+        >
           Cadastrar Conta
-        </button>
+        </LoadingButton>
       </form>
       <div className="text-center text-sm text-gray-400 mt-2">
         Já tem uma conta?

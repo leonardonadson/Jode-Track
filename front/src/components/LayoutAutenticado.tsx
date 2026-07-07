@@ -1,7 +1,8 @@
 import { BarChart3, BriefcaseBusiness, Headphones, KanbanSquare, LayoutDashboard, Settings, Users } from "lucide-react";
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useActiveUser } from "../stores/activeUser";
 import AvisoTimerAtivo from "./AvisoTimerAtivo";
+import LogoJodeTrack from "./LogoJodeTrack";
 
 const LayoutAutenticado = () => {
   const navigate = useNavigate();
@@ -25,11 +26,13 @@ const LayoutAutenticado = () => {
       <div className="grid min-h-screen grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)]">
         <aside className="flex flex-col border-b border-border-dark bg-slate-950/70 px-4 py-4 backdrop-blur lg:sticky lg:top-0 lg:h-screen lg:self-start lg:overflow-hidden lg:border-b-0 lg:border-r lg:px-5 lg:py-6">
           <div className="flex items-center justify-between gap-4 lg:block">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-widest text-primary-hover">
-                Jode Track
-              </p>
-            </div>
+            <Link
+              to="/dashboard"
+              aria-label="JodeTrack — ir para o Dashboard"
+              className="inline-flex items-center rounded-md transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            >
+              <LogoJodeTrack size={30} wordmarkClassName="text-lg text-gray-100" />
+            </Link>
           </div>
 
           <nav className="mt-5 flex gap-2 overflow-x-auto lg:flex-col lg:overflow-visible">
