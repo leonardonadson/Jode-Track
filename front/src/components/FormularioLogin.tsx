@@ -7,6 +7,7 @@ import { useNavigate, Link } from "react-router-dom";
 import { validarEmail, validarSenha } from "../utils/validarCadastroUsuario";
 import { extrairUsuarioLogin, fazerLogin, obterUsuarioLogado } from "../services/authService";
 import { useActiveUser } from "../stores/activeUser";
+import LoadingButton from "./LoadingButton";
 
 interface Erros {
   email: string | null;
@@ -22,6 +23,7 @@ const FormularioLogin = () => {
     email: null,
     senha: null,
   });
+  const [enviando, setEnviando] = useState(false);
   const activeUser = useActiveUser((state) => state);
 
   const validacoesFormulario = {
@@ -36,6 +38,10 @@ const FormularioLogin = () => {
 
   const executarLogin = async (event: React.SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (enviando) {
+      return;
+    }
+
     const chaves = Object.keys(validacoesFormulario);
 
     const objetoErros: Erros = {
@@ -57,6 +63,7 @@ const FormularioLogin = () => {
 
     if (!Object.values(objetoErros).some((erro) => erro !== null)) {
       try {
+        setEnviando(true);
         const response = await fazerLogin({
           email,
           senha,
@@ -75,6 +82,8 @@ const FormularioLogin = () => {
           : null;
 
         toast.error(mensagem ?? "Erro ao fazer login");
+      } finally {
+        setEnviando(false);
       }
     }
   };
@@ -108,6 +117,7 @@ const FormularioLogin = () => {
           }}
           onBlur={validarCampo}
           erro={errosValidacao.email}
+          disabled={enviando}
         />
 
         <div className="flex flex-col gap-1.5 w-full text-left">
@@ -129,6 +139,7 @@ const FormularioLogin = () => {
               onChange={(event) => {
                 setSenha(event.target.value);
               }}
+              disabled={enviando}
               className={`w-full bg-slate-900/60 border rounded-md pl-4 pr-10 py-2.5 text-base text-gray-100 placeholder-gray-500 outline-none transition-all duration-200 focus:border-primary/50 focus:bg-slate-900/80 focus:ring-3 focus:ring-primary/15 disabled:opacity-50 disabled:cursor-not-allowed ${
                 errosValidacao.senha
                   ? "border-[#fb7185] focus:border-[#fb7185] focus:ring-[#fb7185]/20"
@@ -151,9 +162,14 @@ const FormularioLogin = () => {
           ) : null}
         </div>
 
-        <button className="w-full mt-2 bg-primary hover:bg-primary-hover active:translate-y-[0px] hover:translate-y-[-1px] transition-all duration-200 text-white font-semibold py-2.5 px-4 rounded-md shadow-md hover:shadow-primary/15 hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none">
+        <LoadingButton
+          type="submit"
+          loading={enviando}
+          loadingText="Entrando..."
+          className="w-full mt-2 inline-flex items-center justify-center gap-2 bg-primary hover:bg-primary-hover active:translate-y-[0px] hover:translate-y-[-1px] transition-all duration-200 text-white font-semibold py-2.5 px-4 rounded-md shadow-md hover:shadow-primary/15 hover:shadow-lg disabled:transform-none"
+        >
           Entrar
-        </button>
+        </LoadingButton>
       </form>
       <div className="text-center text-sm text-gray-400 mt-2">
         Não tem uma conta?

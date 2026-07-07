@@ -1,4 +1,6 @@
 import { baseApi } from "../utils/api";
+import { invalidateCache } from "../utils/requestCache";
+import { DASHBOARD_RESUMO_CACHE_PREFIX } from "./dashboardService";
 
 export interface CategoriaHora {
   id: string | number;
@@ -99,6 +101,10 @@ const normalizarLista = (dados: RespostaListaRegistros): RegistroHora[] => {
   return lista.map(normalizarRegistro);
 };
 
+const invalidarCachesRelacionadosAHoras = () => {
+  invalidateCache(DASHBOARD_RESUMO_CACHE_PREFIX);
+};
+
 const normalizarTimer = (dados: RespostaTimerAtivo): TimerAtivo | null => {
   if (!dados) {
     return null;
@@ -129,6 +135,7 @@ export const criarRegistroManual = async (
     "/horas/manual",
     normalizarPayloadRegistro(dados),
   );
+  invalidarCachesRelacionadosAHoras();
   return normalizarRegistro(response.data);
 };
 
@@ -140,11 +147,13 @@ export const atualizarRegistroHora = async (
     `/horas/${encodeURIComponent(String(identificador))}`,
     normalizarPayloadRegistro(dados),
   );
+  invalidarCachesRelacionadosAHoras();
   return normalizarRegistro(response.data);
 };
 
 export const excluirRegistroHora = async (identificador: string | number): Promise<void> => {
   await baseApi.delete(`/horas/${encodeURIComponent(String(identificador))}`);
+  invalidarCachesRelacionadosAHoras();
 };
 
 export const buscarTimerAtivo = async (
@@ -171,5 +180,6 @@ export const pararTimer = async (dados: DadosPararTimer): Promise<RegistroHora> 
     `/horas/timer/${encodeURIComponent(String(dados.timer_id))}/parar`,
     { descricao: dados.descricao },
   );
+  invalidarCachesRelacionadosAHoras();
   return normalizarRegistro(response.data);
 };

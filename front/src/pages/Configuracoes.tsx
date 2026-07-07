@@ -4,6 +4,7 @@ import { useActiveUser } from "../stores/activeUser";
 import { atualizarUsuarioLogado, deletarUsuarioLogado } from "../services/usuarioService";
 import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
+import LoadingButton from "../components/LoadingButton";
 
 const Configuracoes = () => {
   const { usuario, token, setUsuario, reset } = useActiveUser();
@@ -18,6 +19,10 @@ const Configuracoes = () => {
 
   const handleSalvar = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (salvando) {
+      return;
+    }
+
     if (!nome || !sobrenome || !email) {
       toast.error("Preencha todos os campos.");
       return;
@@ -48,6 +53,10 @@ const Configuracoes = () => {
   };
 
   const handleDeletarConta = async () => {
+    if (deletando) {
+      return;
+    }
+
     try {
       setDeletando(true);
       await deletarUsuarioLogado(token);
@@ -138,18 +147,15 @@ const Configuracoes = () => {
             </div>
 
             <div className="pt-5 flex justify-end">
-              <button
+              <LoadingButton
                 type="submit"
-                disabled={salvando}
-                className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-white transition hover:-translate-y-0.5 hover:bg-primary-hover disabled:opacity-70 disabled:hover:translate-y-0"
+                loading={salvando}
+                loadingText="Salvando..."
+                className="inline-flex items-center justify-center gap-2 rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-white transition hover:-translate-y-0.5 hover:bg-primary-hover disabled:hover:translate-y-0"
               >
-                {salvando ? (
-                  <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent mr-2" />
-                ) : (
-                  <Save className="h-4 w-4 mr-2" />
-                )}
+                <Save className="h-4 w-4" />
                 Salvar Alterações
-              </button>
+              </LoadingButton>
             </div>
           </form>
         </div>
@@ -205,14 +211,15 @@ const Configuracoes = () => {
                 >
                   Cancelar
                 </button>
-                <button
+                <LoadingButton
                   type="button"
                   onClick={handleDeletarConta}
-                  disabled={deletando}
-                  className="inline-flex items-center justify-center rounded-md bg-[#e11d48] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#be123c] disabled:cursor-not-allowed disabled:opacity-60"
+                  loading={deletando}
+                  loadingText="Deletando..."
+                  className="inline-flex items-center justify-center gap-2 rounded-md bg-[#e11d48] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#be123c]"
                 >
-                  {deletando ? "Deletando..." : "Sim, deletar conta"}
-                </button>
+                  Sim, deletar conta
+                </LoadingButton>
               </div>
             </div>
           </div>

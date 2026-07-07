@@ -11,8 +11,14 @@ import { useNavigate, useParams } from "react-router-dom";
 import ModalFinalizarRegistro from "../components/ModalFinalizarRegistro";
 import ModalRegistroManualHoras from "../components/ModalRegistroManualHoras";
 import ProjectTimer from "../components/ProjectTimer";
-import { listarCategoriasHora } from "../services/categoriaHoraService";
-import { listarClientes, type Cliente } from "../services/clienteService";
+import LoadingButton from "../components/LoadingButton";
+import {
+  atualizarCacheCategoriasHora,
+  CATEGORIAS_HORA_CACHE_KEY,
+  listarCategoriasHora,
+} from "../services/categoriaHoraService";
+import { listarAtividades, type Atividade } from "../services/atividadeService";
+import { useClienteStore } from "../stores/clienteStore";
 import {
   excluirRegistroHora,
   listarRegistrosPorProjeto,
@@ -23,6 +29,7 @@ import {
 import type { Projeto, StatusProjeto } from "../services/projetoService";
 import { useProjetoStore } from "../stores/projetoStore";
 import { useTimerStore } from "../stores/timerStore";
+import { getCachedData } from "../utils/requestCache";
 import {
   formatarDataCurta,
   formatarDuracaoMinutos,
@@ -59,14 +66,17 @@ const ProjetoDetalhes = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const obterProjeto = useProjetoStore((state) => state.obterProjeto);
+  const clientes = useClienteStore((state) => state.clientes);
+  const carregarClientes = useClienteStore((state) => state.carregarClientes);
   const timerAtivo = useTimerStore((state) => state.timerAtivo);
   const limparTimerAtivo = useTimerStore((state) => state.limparTimerAtivo);
 
   const [projeto, setProjeto] = useState<Projeto | null>(null);
-  const [clientes, setClientes] = useState<Cliente[]>([]);
   const [registros, setRegistros] = useState<RegistroHora[]>([]);
+  const [atividades, setAtividades] = useState<Atividade[]>([]);
   const [categorias, setCategorias] = useState<CategoriaHora[]>([]);
   const [carregando, setCarregando] = useState(true);
+  const [atualizando, setAtualizando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [modalManualAberta, setModalManualAberta] = useState(false);
   const [registroEditando, setRegistroEditando] = useState<RegistroHora | null>(null);
@@ -100,25 +110,43 @@ const ProjetoDetalhes = () => {
       return;
     }
 
-    try {
+    const projetoCached = useProjetoStore
+      .getState()
+      .projetos.find((item) => String(item.id) === String(id));
+    const categoriasCached = getCachedData<CategoriaHora[]>(CATEGORIAS_HORA_CACHE_KEY);
+
+    if (projetoCached) {
+      setProjeto(projetoCached);
+      setCarregando(false);
+      setAtualizando(true);
+    } else {
       setCarregando(true);
-      const [projetoApi, clientesApi, categoriasApi, registrosApi] = await Promise.all([
+    }
+
+    if (categoriasCached?.length) {
+      setCategorias(categoriasCached);
+    }
+
+    try {
+      const [projetoApi, , categoriasApi, registrosApi, atividadesApi] = await Promise.all([
         obterProjeto(id),
-        listarClientes(),
+        carregarClientes().then(() => useClienteStore.getState().clientes),
         listarCategoriasHora(),
         listarRegistrosPorProjeto(id),
+        listarAtividades(Number(id), { forceRefresh: true }),
       ]);
       setProjeto(projetoApi);
-      setClientes(clientesApi);
       setCategorias(categoriasApi);
       setRegistros(registrosApi);
+      setAtividades(atividadesApi);
       setErro(null);
     } catch {
       setErro("Não foi possível carregar o projeto.");
     } finally {
       setCarregando(false);
+      setAtualizando(false);
     }
-  }, [id, obterProjeto]);
+  }, [carregarClientes, id, obterProjeto]);
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -134,7 +162,14 @@ const ProjetoDetalhes = () => {
     return cliente?.nome ?? `Cliente #${projeto.cliente_id}`;
   }, [clientes, projeto]);
 
-  const totalMinutos = registros.reduce((soma, registro) => soma + registro.duracao_minutos, 0);
+  const totalMinutosRegistros = registros.reduce((soma, registro) => soma + registro.duracao_minutos, 0);
+  const totalMinutosAtividades = atividades.reduce((soma, atividade) => {
+    if (atividade.status !== "FEITO") {
+      return soma;
+    }
+    return soma + (atividade.horas_registradas_minutos ?? 0);
+  }, 0);
+  const totalMinutos = Math.max(totalMinutosRegistros, totalMinutosAtividades);
   const horasEstimadas = projeto?.horas_estimadas ?? 80;
   const percentualHoras = Math.min(100, Math.round((totalMinutos / (horasEstimadas * 60)) * 100));
 
@@ -160,11 +195,17 @@ const ProjetoDetalhes = () => {
       if (atuais.some((item) => String(item.id) === String(categoria.id))) {
         return atuais;
       }
-      return [...atuais, categoria];
+      const proximas = [...atuais, categoria];
+      atualizarCacheCategoriasHora(proximas);
+      return proximas;
     });
   };
 
   const confirmarExclusaoRegistro = async () => {
+    if (excluindoRegistro) {
+      return;
+    }
+
     if (!registroParaExcluir?.id) {
       return;
     }
@@ -199,7 +240,7 @@ const ProjetoDetalhes = () => {
     );
   }
 
-  if (erro || !projeto) {
+  if (!projeto) {
     return (
       <section className="rounded-lg border border-slate-700 bg-[#202b3f] p-8 text-center">
         <p className="text-sm text-rose-200">{erro ?? "Projeto não encontrado."}</p>
@@ -234,6 +275,14 @@ const ProjetoDetalhes = () => {
           <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-100">
             {projeto.nome}
           </h1>
+          {atualizando ? (
+            <p className="mt-3 text-xs font-semibold uppercase tracking-[0.16em] text-purple-200/80">
+              Atualizando dados...
+            </p>
+          ) : null}
+          {erro ? (
+            <p className="mt-3 text-sm text-rose-200">{erro}</p>
+          ) : null}
         </div>
         <span className={`inline-flex w-fit items-center gap-2 rounded-full border px-3 py-1 text-sm font-semibold ${status.classe}`}>
           <Circle className="h-2.5 w-2.5 fill-current" />
@@ -405,14 +454,15 @@ const ProjetoDetalhes = () => {
               >
                 Cancelar
               </button>
-              <button
+              <LoadingButton
                 type="button"
                 onClick={() => void confirmarExclusaoRegistro()}
-                disabled={excluindoRegistro}
-                className="inline-flex h-10 items-center justify-center rounded-md bg-rose-500 px-5 text-sm font-semibold text-white transition hover:bg-rose-400 disabled:opacity-60"
+                loading={excluindoRegistro}
+                loadingText="Excluindo..."
+                className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-rose-500 px-5 text-sm font-semibold text-white transition hover:bg-rose-400"
               >
-                {excluindoRegistro ? "Excluindo..." : "Excluir"}
-              </button>
+                Excluir
+              </LoadingButton>
             </div>
           </div>
         </div>

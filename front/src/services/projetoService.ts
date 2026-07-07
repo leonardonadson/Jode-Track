@@ -1,4 +1,10 @@
 import { baseApi } from "../utils/api";
+import {
+  DEFAULT_LIST_TTL_MS,
+  fetchWithCache,
+  invalidateCache,
+  setCachedData,
+} from "../utils/requestCache";
 
 export type StatusProjeto = "PLANEJADO" | "EM_ANDAMENTO" | "EM_REVISAO" | "FINALIZADO" | "CANCELADO";
 export type TipoContrato = "VALOR_FIXO" | "HORA" | "MENSAL";
@@ -27,6 +33,7 @@ export interface DadosCadastroProjeto {
 
 export interface Projeto extends DadosCadastroProjeto {
   id?: number | string;
+  total_minutos?: number;
   criado_em?: string;
   atualizado_em?: string;
 }
@@ -46,6 +53,7 @@ interface ApiProjeto {
   data_inicio?: string | null;
   data_prazo?: string | null;
   data_entrega_real?: string | null;
+  total_minutos?: number | null;
   criado_em?: string;
   atualizado_em?: string;
 }
@@ -67,6 +75,17 @@ interface ProjetoPayload {
 
 type RespostaListaProjetos = ApiProjeto[] | { data: ApiProjeto[] };
 type IdentificadorProjeto = string | number;
+interface OpcoesListagem {
+  forceRefresh?: boolean;
+  dataInicio?: string;
+  dataFim?: string;
+}
+
+export const PROJETOS_CACHE_KEY = "projetos:list";
+export const PROJETO_CACHE_PREFIX = "projetos:item:";
+
+export const obterChaveCacheProjetos = (opcoes: OpcoesListagem = {}) =>
+  `${PROJETOS_CACHE_KEY}:${opcoes.dataInicio ?? "todos"}:${opcoes.dataFim ?? "todos"}`;
 
 const statusParaFront: Record<ApiStatusProjeto, StatusProjeto> = {
   planejamento: "PLANEJADO",
@@ -112,6 +131,7 @@ const normalizarProjeto = (projeto: ApiProjeto): Projeto => ({
   data_prazo: projeto.data_prazo ?? undefined,
   link_contrato: projeto.link_contrato ?? undefined,
   data_entrega_real: projeto.data_entrega_real ?? undefined,
+  total_minutos: projeto.total_minutos == null ? undefined : Number(projeto.total_minutos),
   criado_em: projeto.criado_em,
   atualizado_em: projeto.atualizado_em,
 });
@@ -154,20 +174,38 @@ const montarPayloadProjeto = (formulario: DadosCadastroProjeto): ProjetoPayload 
   return payload;
 };
 
-export const listarProjetos = async (): Promise<Projeto[]> => {
-  const response = await baseApi.get<RespostaListaProjetos>("/projetos/");
-  return normalizarListaProjetos(response.data);
+export const listarProjetos = async (opcoes: OpcoesListagem = {}): Promise<Projeto[]> => {
+  return fetchWithCache(
+    obterChaveCacheProjetos(opcoes),
+    async () => {
+      const params = {
+        ...(opcoes.dataInicio ? { dataInicio: opcoes.dataInicio } : {}),
+        ...(opcoes.dataFim ? { dataFim: opcoes.dataFim } : {}),
+      };
+      const response = await baseApi.get<RespostaListaProjetos>("/projetos/", { params });
+      return normalizarListaProjetos(response.data);
+    },
+    { ttlMs: DEFAULT_LIST_TTL_MS, forceRefresh: opcoes.forceRefresh },
+  );
 };
 
 export const buscarProjeto = async (identificador: IdentificadorProjeto): Promise<Projeto> => {
-  const response = await baseApi.get<Projeto>(
-    `/projetos/${encodeURIComponent(String(identificador))}`,
+  const cacheKey = `${PROJETO_CACHE_PREFIX}${String(identificador)}`;
+  return fetchWithCache(
+    cacheKey,
+    async () => {
+      const response = await baseApi.get<Projeto>(
+        `/projetos/${encodeURIComponent(String(identificador))}`,
+      );
+      return normalizarProjeto(response.data as ApiProjeto);
+    },
+    { ttlMs: DEFAULT_LIST_TTL_MS },
   );
-  return normalizarProjeto(response.data as ApiProjeto);
 };
 
 export const cadastrarProjeto = async (formulario: DadosCadastroProjeto): Promise<Projeto> => {
   const response = await baseApi.post<ApiProjeto>("/projetos/", montarPayloadProjeto(formulario));
+  invalidateCache(PROJETOS_CACHE_KEY);
   return normalizarProjeto(response.data);
 };
 
@@ -179,9 +217,23 @@ export const atualizarProjeto = async (
     `/projetos/${encodeURIComponent(String(identificador))}`,
     montarPayloadProjeto(formulario),
   );
+  invalidateCache(PROJETOS_CACHE_KEY);
+  invalidateCache(`${PROJETO_CACHE_PREFIX}${String(identificador)}`);
   return normalizarProjeto(response.data);
 };
 
 export const excluirProjeto = async (identificador: IdentificadorProjeto): Promise<void> => {
   await baseApi.delete(`/projetos/${encodeURIComponent(String(identificador))}`);
+  invalidateCache(PROJETOS_CACHE_KEY);
+  invalidateCache(`${PROJETO_CACHE_PREFIX}${String(identificador)}`);
+};
+
+export const atualizarCacheProjetos = (projetos: Projeto[]) => {
+  setCachedData(PROJETOS_CACHE_KEY, projetos);
+};
+
+export const atualizarCacheProjeto = (projeto: Projeto) => {
+  if (projeto.id !== undefined) {
+    setCachedData(`${PROJETO_CACHE_PREFIX}${String(projeto.id)}`, projeto);
+  }
 };

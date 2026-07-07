@@ -2,8 +2,8 @@ import { ChevronDown, FolderKanban, LayoutDashboard, Palette, Smartphone, Code2 
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { useActiveUser } from "../stores/activeUser";
+import { useClienteStore } from "../stores/clienteStore";
 import { useProjetoStore } from "../stores/projetoStore";
-import { listarClientes, type Cliente } from "../services/clienteService";
 import {
   type Projeto,
   type DadosCadastroProjeto,
@@ -14,6 +14,7 @@ import {
   validarCampoObrigatorio,
   validarValorProjeto,
 } from "../utils/validarProjeto";
+import LoadingButton from "./LoadingButton";
 
 interface ErrosProjeto {
   cliente_id: string | null;
@@ -67,11 +68,14 @@ const FormularioProjeto = ({
   modo = "cadastro",
 }: PropsFormularioProjeto) => {
   const usuarioLogado = useActiveUser((state) => state.usuario);
+  const {
+    clientes,
+    carregando: carregandoClientes,
+    carregarClientes,
+  } = useClienteStore();
   const adicionarProjetoStore = useProjetoStore((state) => state.adicionarProjeto);
   const editarProjetoStore = useProjetoStore((state) => state.editarProjeto);
 
-  const [clientes, setClientes] = useState<Cliente[]>([]);
-  const [carregandoClientes, setCarregandoClientes] = useState(true);
   const [clienteId, setClienteId] = useState<string>(
     projetoInicial?.cliente_id ? String(projetoInicial.cliente_id) : "",
   );
@@ -100,26 +104,11 @@ const FormularioProjeto = ({
   const IconeSelecionado = iconesProjeto.find((item) => item.value === icone)?.Icon ?? FolderKanban;
 
   useEffect(() => {
-    let ativo = true;
-    listarClientes()
-      .then((lista) => {
-        if (ativo) {
-          setClientes(lista);
-        }
-      })
+    void carregarClientes()
       .catch(() => {
         toast.error("Erro ao carregar clientes para o formulário.");
-      })
-      .finally(() => {
-        if (ativo) {
-          setCarregandoClientes(false);
-        }
       });
-
-    return () => {
-      ativo = false;
-    };
-  }, []);
+  }, [carregarClientes]);
 
   const validarFormulario = () => {
     const erros: ErrosProjeto = {
@@ -137,6 +126,9 @@ const FormularioProjeto = ({
 
   const enviarCadastro = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (enviando) {
+      return;
+    }
 
     if (!validarFormulario()) {
       return;
@@ -204,13 +196,17 @@ const FormularioProjeto = ({
                 <select
                   id="cliente_id"
                   value={clienteId}
-                  disabled={carregandoClientes || editando}
+                  disabled={(carregandoClientes && clientes.length === 0) || editando}
                   onChange={(event) => setClienteId(event.target.value)}
                   className={`${campoBase} appearance-none pr-10 ${
                     errosValidacao.cliente_id ? erroClasse : ""
                   }`}
                 >
-                  <option value="">{carregandoClientes ? "Carregando clientes..." : "Selecione um cliente..."}</option>
+                  <option value="">
+                    {carregandoClientes && clientes.length === 0
+                      ? "Carregando clientes..."
+                      : "Selecione um cliente..."}
+                  </option>
                   {clientes.map((cliente) => (
                     <option key={cliente.id ?? cliente.cnpj} value={String(cliente.id ?? cliente.cnpj)}>
                       {cliente.nome}
@@ -424,13 +420,15 @@ const FormularioProjeto = ({
         >
           Cancelar
         </button>
-        <button
+        <LoadingButton
           type="submit"
-          disabled={enviando || carregandoClientes}
-          className="inline-flex h-9 items-center justify-center rounded-md bg-purple-400 px-6 text-sm font-semibold text-[#26113d] shadow-lg shadow-purple-500/20 transition hover:bg-purple-300 disabled:cursor-not-allowed disabled:opacity-60"
+          disabled={enviando || (carregandoClientes && clientes.length === 0)}
+          loading={enviando}
+          loadingText="Salvando..."
+          className="inline-flex h-9 items-center justify-center gap-2 rounded-md bg-purple-400 px-6 text-sm font-semibold text-[#26113d] shadow-lg shadow-purple-500/20 transition hover:bg-purple-300"
         >
-          {enviando ? "Salvando..." : editando ? "Salvar Alterações" : "Criar Projeto"}
-        </button>
+          {editando ? "Salvar Alterações" : "Criar Projeto"}
+        </LoadingButton>
       </footer>
     </form>
   );

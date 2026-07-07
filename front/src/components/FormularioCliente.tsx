@@ -1,12 +1,8 @@
 import axios from "axios";
 import { useState } from "react";
 import toast from "react-hot-toast";
-import {
-  atualizarCliente,
-  cadastrarCliente,
-  type Cliente,
-  type DadosCadastroCliente,
-} from "../services/clienteService";
+import type { Cliente, DadosCadastroCliente } from "../services/clienteService";
+import { useClienteStore } from "../stores/clienteStore";
 import {
   extrairDigitos,
   formatarCnpj,
@@ -15,6 +11,7 @@ import {
   validarLinkArquivos,
 } from "../utils/validarCliente";
 import Input from "./Input";
+import LoadingButton from "./LoadingButton";
 
 interface ErrosCliente {
   nome: string | null;
@@ -43,6 +40,8 @@ const FormularioCliente = ({
   clienteInicial,
   modo = "cadastro",
 }: PropsFormularioCliente) => {
+  const adicionarCliente = useClienteStore((state) => state.adicionarCliente);
+  const editarCliente = useClienteStore((state) => state.editarCliente);
   const [nome, setNome] = useState(clienteInicial?.nome ?? "");
   const [cnpj, setCnpj] = useState(
     clienteInicial ? formatarCnpj(clienteInicial.cnpj) : "",
@@ -97,6 +96,9 @@ const FormularioCliente = ({
 
   const enviarCadastro = async (event: React.SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (enviando) {
+      return;
+    }
 
     if (!validarFormulario()) {
       return;
@@ -112,9 +114,9 @@ const FormularioCliente = ({
     try {
       setEnviando(true);
       if (editando && clienteInicial) {
-        await atualizarCliente(clienteInicial.id ?? clienteInicial.cnpj, cliente);
+        await editarCliente(clienteInicial.id ?? clienteInicial.cnpj, cliente);
       } else {
-        await cadastrarCliente(cliente);
+        await adicionarCliente(cliente);
       }
       toast.dismiss();
       toast.success(
@@ -205,19 +207,14 @@ const FormularioCliente = ({
         >
           Cancelar
         </button>
-        <button
+        <LoadingButton
           type="submit"
-          disabled={enviando}
-          className="inline-flex items-center justify-center rounded-md bg-primary px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-primary/15 transition hover:-translate-y-0.5 hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0"
+          loading={enviando}
+          loadingText={editando ? "Salvando..." : "Cadastrando..."}
+          className="inline-flex items-center justify-center gap-2 rounded-md bg-primary px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-primary/15 transition hover:-translate-y-0.5 hover:bg-primary-hover disabled:hover:translate-y-0"
         >
-          {enviando
-            ? editando
-              ? "Salvando..."
-              : "Cadastrando..."
-            : editando
-              ? "Salvar alterações"
-              : "Cadastrar cliente"}
-        </button>
+          {editando ? "Salvar alterações" : "Cadastrar cliente"}
+        </LoadingButton>
       </div>
     </form>
   );

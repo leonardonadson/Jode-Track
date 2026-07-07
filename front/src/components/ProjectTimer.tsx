@@ -4,6 +4,7 @@ import toast from "react-hot-toast";
 import type { TimerAtivo } from "../services/horasService";
 import { useTimerStore } from "../stores/timerStore";
 import { formatarDuracaoRelogio } from "../utils/formatar";
+import LoadingButton from "./LoadingButton";
 
 interface PropsProjectTimer {
   projetoId: string | number;
@@ -47,6 +48,10 @@ const ProjectTimer = ({ projetoId, onParar, onRegistroManual }: PropsProjectTime
   const tempo = timerDesteProjeto ? formatarDuracaoRelogio(segundosDecorridos) : "00:00:00";
 
   const iniciar = async () => {
+    if (iniciando) {
+      return;
+    }
+
     if (timerAtivo && !timerDesteProjeto) {
       toast.error("Já existe um timer em execução em outro projeto.");
       return;
@@ -82,15 +87,16 @@ const ProjectTimer = ({ projetoId, onParar, onRegistroManual }: PropsProjectTime
             Parar
           </button>
         ) : (
-          <button
+          <LoadingButton
             type="button"
             onClick={() => void iniciar()}
-            disabled={iniciando}
-            className="inline-flex h-16 flex-1 items-center justify-center gap-2 rounded-md bg-purple-500 px-6 text-sm font-bold uppercase tracking-[0.14em] text-white shadow-lg shadow-purple-500/25 transition hover:bg-purple-400 disabled:opacity-60"
+            loading={iniciando}
+            loadingText="Iniciando..."
+            className="inline-flex h-16 flex-1 items-center justify-center gap-2 rounded-md bg-purple-500 px-6 text-sm font-bold uppercase tracking-[0.14em] text-white shadow-lg shadow-purple-500/25 transition hover:bg-purple-400"
           >
             <Play className="h-5 w-5" />
-            {iniciando ? "Iniciando..." : "Iniciar"}
-          </button>
+            Iniciar
+          </LoadingButton>
         )}
         <button
           type="button"

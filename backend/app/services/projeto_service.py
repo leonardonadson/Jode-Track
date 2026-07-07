@@ -1,4 +1,5 @@
 from typing import Annotated
+from datetime import date
 from fastapi import HTTPException, Depends, status
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -50,9 +51,19 @@ class ProjetoService:
         
         return await self.repository.listar_por_cliente(usuario_id, cliente_id)
 
-    async def listar_projetos(self, usuario_id: int) -> list[Projeto]:
+    async def listar_projetos(
+        self,
+        usuario_id: int,
+        data_inicio: date | None = None,
+        data_fim: date | None = None,
+    ) -> list[Projeto]:
         """Devolve todos os projetos do usuário logado."""
-        return await self.repository.listar_por_usuario(usuario_id)
+        if data_inicio and data_fim and data_inicio > data_fim:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="A data inicial não pode ser maior que a data final.",
+            )
+        return await self.repository.listar_por_usuario(usuario_id, data_inicio, data_fim)
 
     async def obter_projeto_por_id(self, projeto_id: int, usuario_id: int) -> Projeto:
         """Busca um projeto específico e lança Erro 404 se não achar ou não for do usuário."""
